@@ -7,6 +7,7 @@ import 'package:ai_camera/services/fal_seedvr.dart';
 import 'package:ai_camera/screens/preview_screen.dart';
 import 'package:ai_camera/screens/video_screen.dart';
 import 'package:ai_camera/services/ai_call.dart';
+import 'package:ai_camera/services/edit_v1170.dart';
 import 'package:ai_camera/services/enhance_service.dart';
 import 'package:ai_camera/services/tone.dart';
 import 'package:image/image.dart' as img;
@@ -16,6 +17,9 @@ import 'package:ai_camera/services/style_samples.dart';
 import 'package:ai_camera/services/video_service.dart';
 import 'package:ai_camera/widgets/style_library_sheet.dart';
 import 'package:flutter/material.dart';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -160,6 +164,63 @@ void main() {
       await t.pump(const Duration(seconds: 2));
     });
   });
+
+  group('item 4 under-eye / eye blur', () {
+    test('kRetouchEyeFix on; growPolygon scales about the centre', () {
+      expect(kRetouchEyeFix, isTrue);
+      final g = growPolygon(const [Offset(0, 0), Offset(2, 0), Offset(2, 2), Offset(0, 2)], 1.5, 2);
+      expect(g.first, const Offset(-0.5, -1));
+      expect(g[2], const Offset(2.5, 3));
+    });
+
+    test('under-eye lifts the dark circle, never the lashes, no white patch', () {
+      final (px, w, h, face) = _eyeFace();
+      final before = Uint8List.fromList(px);
+      renderEditPixels(px, w, h, const EditRecipe(retouch: RetouchParams(underEye: 1)), faces: [face]);
+      double meanL(Uint8List p, int x0, int x1, int y0, int y1) {
+        var s = 0.0;
+        var c = 0;
+        for (var y = y0; y < y1; y++) {
+          for (var x = x0; x < x1; x++) {
+            s += _l(p, (y * w + x) * 4);
+            c++;
+          }
+        }
+        return s / c;
+      }
+      // Lashes (rows 88–90) unchanged.
+      expect((meanL(px, 66, 86, 88, 91) - meanL(before, 66, 86, 88, 91)).abs(), lessThan(3));
+      // Dark circle lifted.
+      final lift = meanL(px, 66, 86, 93, 100) - meanL(before, 66, 86, 93, 100);
+      expect(lift, greaterThan(5));
+      // Nothing in the patch brighter than the cheek (+ noise margin).
+      final cheek = meanL(before, 66, 86, 106, 112);
+      for (var y = 91; y < 104; y++) {
+        for (var x = 60; x < 92; x++) {
+          expect(_l(px, (y * w + x) * 4), lessThan(cheek + 10), reason: 'white patch at $x,$y');
+        }
+      }
+    });
+
+    test('smooth skin keeps the eye, lids and lashes sharp', () {
+      final (px, w, h, face) = _eyeFace();
+      final before = Uint8List.fromList(px);
+      renderEditPixels(px, w, h, const EditRecipe(retouch: RetouchParams(smooth: 1, faceLight: 1)), faces: [face]);
+      var maxD = 0;
+      for (var y = 78; y < 92; y++) {
+        for (var x = 62; x < 90; x++) {
+          final ex = (x - 76) / 12, ey = (y - 84) / 4;
+          final lash = y >= 88 && y <= 90 && x >= 64 && x <= 88;
+          if (ex * ex + ey * ey > 1 && !lash) continue; // eye + lashes only
+          final i = (y * w + x) * 4;
+          for (var c = 0; c < 3; c++) {
+            maxD = math.max(maxD, (px[i + c] - before[i + c]).abs());
+          }
+        }
+      }
+      expect(maxD, lessThan(12), reason: 'eye area nearly untouched');
+    });
+  });
 }
 
 class _FakeEnhance extends EnhanceService {
@@ -170,4 +231,47 @@ class _FakeEnhance extends EnhanceService {
     jobs.add(job);
     return const EnhanceResult();
   }
+}
+
+double _l(Uint8List px, int i) =>
+    0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+
+/// 200x200 face: skin with fine noise, a left eye (white + iris), dark
+/// lashes just under it, a dark circle band, normal cheek below.
+(Uint8List, int, int, FaceGeom) _eyeFace() {
+  const w = 200, h = 200;
+  final rnd = math.Random(7);
+  final px = Uint8List(w * h * 4);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = (y * w + x) * 4;
+      final n = rnd.nextInt(9) - 4;
+      var r = 196 + n, g = 150 + n, b = 124 + n;
+      final ex = (x - 76) / 12, ey = (y - 84) / 4;
+      if (ex * ex + ey * ey <= 1) {
+        final iris = (x - 76).abs() < 4;
+        r = iris ? 50 : 230;
+        g = iris ? 40 : 228;
+        b = iris ? 35 : 225;
+      } else if (y >= 88 && y <= 90 && x >= 64 && x <= 88) {
+        r = 40; g = 30; b = 30; // lashes
+      } else if (y >= 92 && y <= 100 && x >= 64 && x <= 88) {
+        r = 160 + n; g = 118 + n; b = 102 + n; // dark circle
+      }
+      px[i] = r.clamp(0, 255);
+      px[i + 1] = g.clamp(0, 255);
+      px[i + 2] = b.clamp(0, 255);
+      px[i + 3] = 255;
+    }
+  }
+  List<Offset> ellipse(double cx, double cy, double rx, double ry, int k) => [
+    for (var j = 0; j < k; j++)
+      Offset(cx + rx * math.cos(2 * math.pi * j / k), cy + ry * math.sin(2 * math.pi * j / k)),
+  ];
+  final face = FaceGeom(
+    box: const Rect.fromLTWH(0.2, 0.2, 0.6, 0.6),
+    oval: ellipse(0.5, 0.5, 0.3, 0.34, 24),
+    leftEye: ellipse(76 / w, 84 / h, 12 / w, 4 / h, 12),
+  );
+  return (px, w, h, face);
 }

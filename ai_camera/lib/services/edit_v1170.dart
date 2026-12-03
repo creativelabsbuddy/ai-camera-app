@@ -3,6 +3,7 @@ import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
 
+import '../config/features_v1171.dart';
 import 'tone.dart';
 
 /// v11.70 free on-device editor maths (Adjust · Retouch · Skin Tone). Pure
@@ -1001,7 +1002,13 @@ void _retouchFace(Uint8List px, int w, int h, FaceGeom f, RetouchParams rt) {
   final neck = Float32List(n);
   fillEllipse(neck, sw, sh, cx, cy + bh * sy * 0.62, fw * 0.36, bh * sy * 0.42);
   final cut = Float32List(n);
-  for (final poly in [...f.eyes, f.leftBrow, f.rightBrow, f.lipsOuter]) {
+  for (final poly in [
+    // v11.71 [kRetouchEyeFix]: eyes grown to cover lids + lashes.
+    for (final e in f.eyes) kRetouchEyeFix ? growPolygon(e, 1.35, 1.9) : e,
+    f.leftBrow,
+    f.rightBrow,
+    f.lipsOuter,
+  ]) {
     if (poly.length >= 3) {
       fillPolygon(cut, sw, sh, [for (final p in poly) toS(p)]);
     }
@@ -1039,7 +1046,9 @@ void _retouchFace(Uint8List px, int w, int h, FaceGeom f, RetouchParams rt) {
     }
   }
 
-  if (rt.underEye > 1e-3 && f.eyes.isNotEmpty) {
+  if (kRetouchEyeFix && rt.underEye > 1e-3 && f.eyes.isNotEmpty) {
+    _underEyeV1171(f, rt.underEye, toS, sw, sh, lr, lg, lb, skinMask, dr, dg, db);
+  } else if (rt.underEye > 1e-3 && f.eyes.isNotEmpty) {
     final ue = Float32List(n);
     final refs = <double>[];
     for (final eye in f.eyes) {
@@ -1116,6 +1125,90 @@ void _retouchFace(Uint8List px, int w, int h, FaceGeom f, RetouchParams rt) {
   }
   if (rt.teeth > 1e-3 && f.mouthInner.length >= 6) {
     _teeth(px, w, h, f.mouthInner, rt.teeth);
+  }
+}
+
+/// v11.71: [poly] scaled about its centre by [gx] / [gy] (normalised
+/// coordinates). Pure.
+List<Offset> growPolygon(List<Offset> poly, double gx, double gy) {
+  if (poly.isEmpty) return poly;
+  var cx = 0.0, cy = 0.0;
+  for (final p in poly) {
+    cx += p.dx;
+    cy += p.dy;
+  }
+  cx /= poly.length;
+  cy /= poly.length;
+  return [
+    for (final p in poly) Offset(cx + (p.dx - cx) * gx, cy + (p.dy - cy) * gy),
+  ];
+}
+
+/// v11.71 Under-eye ([kRetouchEyeFix]): a feathered patch BELOW the lash
+/// line (never on the eye / lashes: skin pixels only, the grown eye area is
+/// already cut out of [skinMask]); each pixel is lifted towards the cheek
+/// brightness just below, at most ~18% of it, and very dark pixels (lashes,
+/// deep creases) fade out — so no white circle and no smeared lashes. The
+/// change goes into the low-frequency deltas only (pores untouched).
+void _underEyeV1171(
+  FaceGeom f,
+  double amount,
+  Offset Function(Offset) toS,
+  int sw,
+  int sh,
+  Float32List lr,
+  Float32List lg,
+  Float32List lb,
+  Float32List skinMask,
+  Float32List dr,
+  Float32List dg,
+  Float32List db,
+) {
+  final n = sw * sh;
+  final ue = Float32List(n);
+  final refs = <double>[];
+  var maxEw = 0.0;
+  for (final eye in f.eyes) {
+    final pts = [for (final p in eye) toS(p)];
+    var ex0 = double.infinity, ex1 = -double.infinity;
+    var ey1 = -double.infinity;
+    for (final p in pts) {
+      ex0 = math.min(ex0, p.dx);
+      ex1 = math.max(ex1, p.dx);
+      ey1 = math.max(ey1, p.dy);
+    }
+    final ew = ex1 - ex0;
+    if (ew < 3) continue;
+    maxEw = math.max(maxEw, ew);
+    final ecx = (ex0 + ex1) / 2;
+    // Starts ~0.16 eye-width below the eye's lower edge (past the lashes).
+    fillEllipse(ue, sw, sh, ecx, ey1 + ew * 0.38, ew * 0.50, ew * 0.22);
+    final ry = (ey1 + ew * 0.85).round(), rx0 = (ecx - ew * 0.3).round();
+    for (var yy = ry - 1; yy <= ry + 1; yy++) {
+      for (var xx = rx0; xx <= rx0 + (ew * 0.6).round(); xx++) {
+        if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue;
+        final i = yy * sw + xx;
+        if (skinMask[i] < 0.2) continue; // cheek skin only
+        refs.add(0.299 * lr[i] + 0.587 * lg[i] + 0.114 * lb[i]);
+      }
+    }
+  }
+  if (refs.isEmpty || maxEw < 3) return;
+  final ueB = boxBlurPlane(ue, sw, sh, math.max(1, (maxEw * 0.12).round()));
+  final ref = _median(refs);
+  final cap = ref * 0.18;
+  final k = amount * 0.7;
+  for (var i = 0; i < n; i++) {
+    final m = ueB[i] * k * math.min(1.0, skinMask[i] * 2);
+    if (m < 1e-3) continue;
+    final l = 0.299 * lr[i] + 0.587 * lg[i] + 0.114 * lb[i];
+    final d = ref - l;
+    if (d <= 0) continue;
+    final lift = math.min(d, cap) * _smooth(ref * 0.5, ref * 0.7, l) * m;
+    final cast = 0.10 * m;
+    dr[i] += lift + (l - lr[i]) * cast;
+    dg[i] += lift + (l - lg[i]) * cast;
+    db[i] += lift + (l - lb[i]) * cast;
   }
 }
 

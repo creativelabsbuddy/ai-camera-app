@@ -21,3 +21,10 @@ const bool kVideoEnabled = false;
 /// photo is shown exactly as captured; Edit (Crop · Adjust · Retouch · Skin
 /// Tone) is the place for free changes. False → the v11.70 tone bar.
 const bool kNoToneBar = true;
+
+/// Retouch eye / under-eye fix: the protected eye area is grown to cover
+/// lids and lashes (smooth skin / face light no longer blur the eyes), and
+/// Under-eye only lifts skin-coloured pixels below the lash line inside a
+/// feathered patch, capped near the cheek brightness (no white circles, no
+/// blur on lashes). False → the v11.70 retouch maths.
+const bool kRetouchEyeFix = true;
