@@ -1001,7 +1001,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
             ? ' · framing ${r.structure!.toStringAsFixed(2)}'
             : '';
         _status =
-            'AI Enhanced$mode$look$free${kSingleEnhanceTier ? '' : ' · ${job.tier.label}'} · $cost$ctx$fr';
+            'AI Enhanced$mode$look$free${kSingleEnhanceTier ? (isUhdJob(job.tier) ? ' · ${job.tier.label}' : '') : ' · ${job.tier.label}'} · $cost$ctx$fr';
       } else if (r.aiUnavailable) {
         _status = 'Local enhance · add a server URL in Settings for AI';
       } else if (r.fellBackFromAi) {

@@ -556,6 +556,71 @@ async def tier_upscale(out: bytes, quality: str, dev: str = "") -> tuple[bytes, 
             return out, "none", 0.0
 
 
+# v11.71 Ultra HD (UHD) tier — fal SeedVR2 after the enhance result.
+# Env UHD_TIER (default "0" = off, nothing changes). On: a Pro AI enhance
+# sent with quality "ultra_hd" runs the normal HD enhance (Flare / Sunburst
+# low 1K, same prompt), then fal-ai/seedvr/upscale/image with factor 2
+# (ALWAYS 2, never above — Ankush 2026-12-03), noise_scale 0.1, PNG. Label
+# "Ultra HD" (UHD), never "4K". Credits: the EXISTING ledger tier
+# L.TIERS["ultra_hd"] (unchanged here; needs Ankush's yes before turning
+# UHD_TIER on). SeedVR2 failure → the HD result is delivered and only the HD
+# credit is charged (provider failure → no UHD charge). FAL_KEY from .env.
+UHD_TIER = _flag("UHD_TIER", "0")
+FAL_SEEDVR_URL = os.environ.get("FAL_SEEDVR_URL", "https://fal.run/fal-ai/seedvr/upscale/image")
+UHD_FACTOR = 2  # never above 2
+UHD_NOISE = 0.1
+UHD_TIMEOUT = float(os.environ.get("UHD_TIMEOUT", "120"))
+FAL_SEEDVR_USD_PER_UNIT = 0.001  # fal: $0.001 per output megapixel (billable unit)
+
+
+def uhd_requested(requested_quality: str, mode: str) -> bool:
+    """UHD tier on and the app asked for Ultra HD (old "4k" maps to it)."""
+    return UHD_TIER and mode != "macro" and requested_quality in ("ultra_hd", "4k")
+
+
+def seedvr_payload(image_url: str) -> dict:
+    return {
+        "image_url": image_url,
+        "upscale_mode": "factor",
+        "upscale_factor": min(2, UHD_FACTOR),
+        "noise_scale": UHD_NOISE,
+        "output_format": "png",
+    }
+
+
+async def seedvr_upscale(img: bytes) -> tuple[bytes, float]:
+    """fal SeedVR2 2x of the enhance result. Raises on any failure. The key
+    (FAL_KEY) is read at call time and never logged."""
+    key = os.environ.get("FAL_KEY", "").strip()
+    if not key:
+        raise RuntimeError("fal not configured")
+    async with httpx.AsyncClient(timeout=UHD_TIMEOUT) as client:
+        r = await client.post(FAL_SEEDVR_URL, json=seedvr_payload(data_url(img)),
+                              headers={"Authorization": f"Key {key}",
+                                       "Content-Type": "application/json"})
+        if r.status_code != 200:
+            raise RuntimeError(f"seedvr HTTP {r.status_code}: {r.text[:200]}")
+        js = r.json() or {}
+        im = js.get("image") if isinstance(js, dict) else None
+        url = im.get("url") if isinstance(im, dict) else None
+        if not url:
+            raise RuntimeError("seedvr returned no image")
+        try:
+            units = float(r.headers.get("x-fal-billable-units") or 0)
+        except ValueError:
+            units = 0.0
+        if url.startswith("data:"):
+            import base64
+            out = base64.b64decode(url.split(",", 1)[1])
+        else:
+            g = await client.get(url)
+            g.raise_for_status()
+            out = g.content
+    if not out:
+        raise RuntimeError("seedvr image empty")
+    return out, round(units * FAL_SEEDVR_USD_PER_UNIT, 6)
+
+
 def style_model_for(style) -> str:
     """Model actually used for a style: its admin model, or "custom" when the
     model is unknown / its provider is not configured (fallback to Custom)."""
@@ -609,6 +674,7 @@ async def products():
         "tiers": [{"id": k, "label": v[0], "credits": v[1]} for k, v in L.TIERS.items()],
         # v11.70: the one Pro AI enhance tier (null = v11.69 tiers).
         "enhance_tier": L.ENHANCE_TIER if L.SINGLE_TIER else None,
+        "uhd_tier": UHD_TIER,  # v11.71 Ultra HD (fal SeedVR2 2x) on/off
         "free_daily": L.FREE_DAILY,
     }
 
@@ -893,6 +959,7 @@ async def enhance_v1(
         mode = "night"  # v10 clients
     if quality == "4k":
         quality = "ultra_hd"  # v11.39: 4K removed from the picker (2K "Coming soon")
+    uhd = uhd_requested(quality, mode)  # v11.71 UHD tier (env UHD_TIER)
     # v11.70: every enhance tier → the one HD tier (Flare low, 1 credit).
     quality = L.enhance_tier(quality, mode)
     if quality not in L.TIERS and not (mode == "macro" and quality in P.MACRO_QUALITIES):
@@ -938,6 +1005,12 @@ async def enhance_v1(
         macro_credits = P.macro_credits_for(_lvl, quality, macro_credit_table())
     spec = L.Spec(tier=quality, zoom=zoom, optical_limit=optical_limit, ai_filter=filt is not None,
                   credits=macro_credits)
+    hd_spec = spec
+    if uhd:
+        # v11.71: the image is rendered as the HD tier; the charge uses the
+        # existing ledger "ultra_hd" tier (credits / trial rules unchanged).
+        spec = L.Spec(tier="ultra_hd", zoom=zoom, optical_limit=optical_limit,
+                      ai_filter=filt is not None)
     # Modes / color looks are add-ons to the enhance (no extra cost): their
     # hidden admin prompt is appended right after the locked enhance prompt.
     prompts_store = get_mode_prompts()
@@ -1167,6 +1240,14 @@ async def enhance_v1(
         # v11.65: Full HD / Ultra HD → Real-ESRGAN 2x + Lanczos to the tier
         # size (fallback: Lanczos only). HD stays at Flare's native size.
         out, upscaled, up_cost = await tier_upscale(out, quality, dev)
+        charge_spec = spec
+        if uhd:
+            try:
+                out, up_cost = await seedvr_upscale(out)
+                upscaled = "seedvr"
+            except Exception as e:  # noqa: BLE001 — deliver HD, charge HD only
+                log.warning("UHD SeedVR2 failed, HD delivered (%s): %s", dev, e)
+                upscaled, up_cost, charge_spec = "seedvr_failed", 0.0, hd_spec
 
         # The phone gave up (Cancel / its own timeout) → don't charge.
         if request is not None and await request.is_disconnected():
@@ -1175,8 +1256,8 @@ async def enhance_v1(
 
         # Success → charge now (atomic re-decide inside the ledger).
         cost = (body.get("usage") or {}).get("cost")
-        state, charged = led.commit(dev, spec, now_utc(),
-                                    note=f"{quality} z{zoom:g} {mode} {enh_model.split('/')[-1]}"
+        state, charged = led.commit(dev, charge_spec, now_utc(),
+                                    note=f"{charge_spec.tier} z{zoom:g} {mode} {enh_model.split('/')[-1]}"
                                          f"{' ' + color_filter if color_filter else ''} cost={cost}")
 
     media = "image/png" if out[:4] == b"\x89PNG" else "image/jpeg"

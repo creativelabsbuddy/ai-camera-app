@@ -4622,7 +4622,8 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
                   const Spacer(),
                   const LiveCreditsPill(),
                   // v11.70: one enhance tier → no HD / FHD / UHD chip.
-                  if (!kSingleEnhanceTier) ...[
+                  // v11.71: HD / UHD chip when [kUhdTier] is on.
+                  if (QualityTier.chipVisible) ...[
                     const SizedBox(width: 8),
                     _QualityChip(
                       tier: _effTier,
@@ -5068,7 +5069,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
                   onTimer: _cycleTimer,
                   onRatio: _processingCapture ? null : _cycleRatio,
                   onQuality: _processingCapture ? null : _pickQuality,
-                  showQuality: !kSingleEnhanceTier, // v11.70
+                  showQuality: QualityTier.chipVisible, // v11.70 / v11.71
                   onStyles: () => _togglePanel(_Panel.filters),
                   onClose: () => _toggleMenu(false),
                 )

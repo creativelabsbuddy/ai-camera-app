@@ -150,7 +150,9 @@ void main() {
       final src = File(
         'lib/screens/home_camera_screen.dart',
       ).readAsStringSync();
-      expect(src, contains('showQuality: !kSingleEnhanceTier'));
+      // v11.71: chip visible only with the v11.69 tiers or kUhdTier.
+      expect(src, contains('showQuality: QualityTier.chipVisible'));
+      expect(QualityTier.chipVisible, isFalse);
       expect(src, contains('!kNoToneChips'));
     });
 

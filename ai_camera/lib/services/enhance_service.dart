@@ -13,6 +13,7 @@ import '../models/style_preset.dart';
 import 'account_service.dart';
 import 'ai_call.dart';
 import 'entitlements.dart';
+import 'fal_seedvr.dart';
 import 'image_guard.dart';
 import 'clear_ref.dart' show kClearRefLine;
 import 'gate_detect.dart' show GateDetect;
@@ -196,6 +197,14 @@ class EnhanceJob {
       ? null
       : colorFilter!.id;
 
+  /// v11.71: the same shot charged as the HD tier (UHD SeedVR2 failed).
+  EnhanceSpec get hdSpec => EnhanceSpec(
+    tier: QualityTier.hd,
+    zoom: zoom,
+    opticalLimit: opticalLimit,
+    aiFilter: aiFilter != null,
+  );
+
   EnhanceSpec get spec => EnhanceSpec(
     tier: tier,
     zoom: zoom,
@@ -339,7 +348,7 @@ class EnhanceJob {
       hasContextImage: hasContext,
       zoom: zoom,
       opticalLimit: opticalLimit,
-      tier: tier,
+      tier: renderTierFor(tier), // v11.71 UHD renders as HD
       stylePrompt: stylePrompt,
       night: isNight,
       modePrompt: modePrompt,
@@ -430,8 +439,10 @@ class EnhanceService {
     Future<Directory> Function()? tempDir,
     NetworkCheck? net,
     RunwareClient? runware,
+    FalSeedvrClient? seedvr,
   }) : _openRouter = openRouter ?? OpenRouterClient(),
        _runware = runware,
+       _seedvr = seedvr,
        _server = server ?? ServerApiClient(),
        _accountOverride = account,
        _netOverride = net,
@@ -442,6 +453,7 @@ class EnhanceService {
 
   final OpenRouterClient _openRouter;
   final RunwareClient? _runware;
+  final FalSeedvrClient? _seedvr;
   final ServerApiClient _server;
   final AccountService? _accountOverride;
   final Future<Directory> Function() _tempDir;
@@ -585,7 +597,7 @@ class EnhanceService {
             // v11.31 zoom ladder: final photo first, reference crops after.
             // v11.59 sharp source: the source first, the final (framing) after.
             leadingAfterMain: job.isLadder || job.isZoomSource,
-            tier: job.tier,
+            tier: renderTierFor(job.tier), // v11.71 UHD renders as HD
             promptFor: (hasContext) => job.prompt(hasContext: hasContext),
             model: job.model, // v11.69
             cancel: tok,
@@ -686,9 +698,31 @@ class EnhanceService {
               );
         bytes = up.bytes;
         debugPrint('Tier ${job.tier.id}: upscale ${up.outcome.name}');
+        // v11.71 Ultra HD: fal SeedVR2 2x on the enhance result. A SeedVR2
+        // failure delivers the HD result and charges only the HD credit.
+        var chargeSpec = spec;
+        int? uhdMs;
+        if (job.aiMode != 'macro' && isUhdJob(job.tier)) {
+          final usw = Stopwatch()..start();
+          try {
+            final sv = await (_seedvr ?? FalSeedvrClient()).upscale(
+              bytes,
+              cancel: cancel,
+            );
+            bytes = sv.image;
+            debugPrint('UHD SeedVR2 2x ok, cost \$${sv.cost}');
+          } on AiCancelledException {
+            rethrow;
+          } catch (e) {
+            cancel?.throwIfCancelled();
+            debugPrint('UHD SeedVR2 failed, HD delivered: $e');
+            chargeSpec = job.hdSpec;
+          }
+          uhdMs = usw.elapsedMilliseconds;
+        }
         final file = await _writeBytes(bytes, 'flare');
         // Charge only now that the AI result is in hand.
-        final charged = await _account.commitLocal(spec);
+        final charged = await _account.commitLocal(chargeSpec);
         if (r.fellBackToSingleImage) {
           debugPrint('Enhance: context image unsupported, used crop only');
         }
@@ -697,7 +731,7 @@ class EnhanceService {
             netMs: _net.lastProbeMs,
             uploadMs: r.uploadMs,
             flareMs: r.flareMs,
-            upscaleMs: up.upscaleMs,
+            upscaleMs: uhdMs ?? up.upscaleMs,
             resizeMs: up.resizeMs,
           ),
           file: file,

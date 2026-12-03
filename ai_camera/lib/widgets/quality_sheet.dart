@@ -54,7 +54,7 @@ Future<QualityTier?> showQualitySheet(
                 ),
               ),
               const SizedBox(height: 10),
-              for (final t in QualityTier.picker)
+              for (final t in QualityTier.activePicker)
                 _TierTile(
                   tier: t,
                   selected: t == current,

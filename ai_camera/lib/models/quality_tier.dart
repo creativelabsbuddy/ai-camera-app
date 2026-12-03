@@ -1,4 +1,5 @@
 import '../config/features_v1170.dart';
+import '../config/features_v1171.dart';
 
 /// Output quality the user pre-selects (persistent top badge). Cost depends
 /// ONLY on the tier — zoom never forces a higher tier or extra credits.
@@ -65,6 +66,14 @@ enum QualityTier {
   /// "2K · Coming soon" row is shown instead and can't be picked).
   static const picker = [hd, fullHd, ultraHd];
 
+  /// v11.71 tiers shown in the quality sheet: the v11.69 [picker], or with
+  /// the single tier + [kUhdTier] HD / Ultra HD (UHD).
+  static List<QualityTier> get activePicker =>
+      kSingleEnhanceTier ? (kUhdTier ? const [hd, ultraHd] : const [hd]) : picker;
+
+  /// v11.71: the quality chip is shown (v11.69 tiers, or the UHD tier on).
+  static bool get chipVisible => !kSingleEnhanceTier || kUhdTier;
+
   /// Saved / old ids → a pickable tier (old "4k" → Ultra HD).
   static QualityTier pickable(String? id) {
     final t = fromId(id);
@@ -80,5 +89,18 @@ enum QualityTier {
 /// v11.70: the tier a Pro AI enhance really uses. With [kSingleEnhanceTier]
 /// every tier (old saved Full HD / Ultra HD / 4K too) is the one HD tier:
 /// Flare low, 1 credit, no upscale.
-QualityTier enhanceTierFor(QualityTier t) =>
-    kSingleEnhanceTier ? QualityTier.hd : t;
+/// v11.71 [kUhdTier]: Ultra HD (old 4K too) stays Ultra HD — the HD
+/// enhance, then fal SeedVR2 2x; everything else is the HD tier.
+QualityTier enhanceTierFor(QualityTier t) {
+  if (!kSingleEnhanceTier) return t;
+  if (kUhdTier && t.isPremium) return QualityTier.ultraHd;
+  return QualityTier.hd;
+}
+
+/// v11.71: the tier the image MODEL renders at. With [kUhdTier] an Ultra
+/// HD job renders as HD (Flare / Sunburst low 1K) and SeedVR2 does the 2x.
+QualityTier renderTierFor(QualityTier t) =>
+    kSingleEnhanceTier && kUhdTier && t.isPremium ? QualityTier.hd : t;
+
+/// v11.71: an Ultra HD job that gets the fal SeedVR2 2x step.
+bool isUhdJob(QualityTier t) => kSingleEnhanceTier && kUhdTier && t.isPremium;
