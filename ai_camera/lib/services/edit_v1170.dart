@@ -294,6 +294,19 @@ class RetouchParams {
     underEye: 0.40,
   );
 
+  /// v11.71: the face sliders equal the Auto amounts (toggle shows on).
+  bool get isAuto =>
+      smooth == auto.smooth &&
+      faceLight == auto.faceLight &&
+      eyes == auto.eyes &&
+      teeth == auto.teeth &&
+      underEye == auto.underEye;
+
+  /// v11.71 Auto Retouch toggle: on → the Auto amounts, off → face sliders
+  /// zero. Tapped blemish [spots] are kept either way. Pure.
+  RetouchParams withAuto(bool on) =>
+      (on ? auto : zero).copyWith(spots: spots);
+
   bool get faceNeutral =>
       smooth < 1e-3 &&
       faceLight < 1e-3 &&

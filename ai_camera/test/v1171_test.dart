@@ -232,6 +232,29 @@ void main() {
       expect(row.first.builtIn, isTrue);
     });
   });
+
+  group('item 6 Auto Retouch toggle off by default', () {
+    test('a new recipe has no retouch; toggle on/off keeps spots', () {
+      expect(kAutoRetouchToggle, isTrue);
+      const r = EditRecipe();
+      expect(r.retouch.isAuto, isFalse);
+      expect(r.retouch.faceNeutral, isTrue);
+      const spots = RetouchParams(spots: [BlemishSpot(0.4, 0.4, 0.01)]);
+      final on = spots.withAuto(true);
+      expect(on.isAuto, isTrue);
+      expect(on.spots.length, 1);
+      final off = on.withAuto(false);
+      expect(off.faceNeutral, isTrue);
+      expect(off.isAuto, isFalse);
+      expect(off.spots.length, 1);
+    });
+
+    test('editor shows a toggle (FilterChip), not a one-shot button', () {
+      final src = File('lib/screens/photo_editor_screen.dart').readAsStringSync();
+      expect(src, contains('selected: hasFace && rt.isAuto'));
+      expect(src, contains('rt.withAuto(on)'));
+    });
+  });
 }
 
 class _FakeEnhance extends EnhanceService {

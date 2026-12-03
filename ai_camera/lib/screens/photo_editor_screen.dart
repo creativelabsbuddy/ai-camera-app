@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../config/features_v1171.dart';
 import '../config/features_v1170.dart';
 import '../services/adjust_presets.dart';
 import '../services/edit_render_v1170.dart';
@@ -736,6 +737,18 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (kAutoRetouchToggle)
+              FilterChip(
+                key: const ValueKey('retouch_auto'),
+                avatar: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                label: const Text('Auto Retouch'),
+                // v11.71: off by default; on = Auto amounts, off = zero.
+                selected: hasFace && rt.isAuto,
+                onSelected: hasFace
+                    ? (on) => _set(_r.copyWith(retouch: rt.withAuto(on)))
+                    : null,
+              )
+            else
             FilledButton.tonalIcon(
               key: const ValueKey('retouch_auto'),
               onPressed: hasFace

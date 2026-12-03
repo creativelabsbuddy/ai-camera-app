@@ -32,3 +32,9 @@ const bool kRetouchEyeFix = true;
 /// Editor Adjust: a "None" preset FIRST in the preset row; it zeros every
 /// slider. False → the v11.70 row (Clear, Bright, Punchy, Soft, saved).
 const bool kAdjustNone = true;
+
+/// Editor Retouch: "Auto Retouch" is an on/off toggle, OFF by default (a
+/// photo opens with no retouch); on = the moderate Auto amounts, off = all
+/// face sliders back to zero (tapped blemish spots kept). False → the
+/// v11.70 one-shot button.
+const bool kAutoRetouchToggle = true;
