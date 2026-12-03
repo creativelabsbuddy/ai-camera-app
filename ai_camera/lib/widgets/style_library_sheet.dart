@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/features_v1171.dart';
 import '../models/ai_style.dart';
 import '../models/style_category.dart';
 import '../services/account_service.dart';
@@ -65,7 +66,7 @@ class StylesLibrary extends StatefulWidget {
 }
 
 class _StylesLibraryState extends State<StylesLibrary> {
-  late bool _video = widget.videoFirst;
+  late bool _video = widget.videoFirst && kVideoEnabled;
   String _cat = kCategoryNew;
 
   void _setTab(bool video) => setState(() {
@@ -115,8 +116,11 @@ class _StylesLibraryState extends State<StylesLibrary> {
                       const SizedBox(height: 10),
                       const Text('Styles', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 10),
-                      _Tabs(video: _video, onChanged: _setTab),
-                      const SizedBox(height: 12),
+                      // v11.71 test phase: Photo only (no Video tab).
+                      if (kVideoEnabled) ...[
+                        _Tabs(video: _video, onChanged: _setTab),
+                        const SizedBox(height: 12),
+                      ],
                       SizedBox(
                         height: 64,
                         child: ListView(
@@ -402,7 +406,7 @@ class _CustomTile extends StatelessWidget {
           SizedBox(height: 6),
           Text('Custom', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
           SizedBox(height: 2),
-          Text('AI Photo · AI Video', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          Text(kVideoEnabled ? 'AI Photo · AI Video' : 'AI Photo', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
         ],
       ),
     ),

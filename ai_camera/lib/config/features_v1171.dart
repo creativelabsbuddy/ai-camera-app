@@ -9,3 +9,9 @@ library;
 /// Server builds: also env UHD_TIER=1 on the server (FAL_KEY in .env).
 /// Key test builds: dart-define FAL_KEY. False → single HD tier (v11.70).
 const bool kUhdTier = false;
+
+/// Test phase: video is OFF for users — no video styles (quick row,
+/// Styles sheet Video tab), no AI Video in Custom, no image-to-video, no
+/// video credits / options fetched. Images, styles and every other image
+/// feature stay. Server: env VIDEO_ENABLED (default off). True → v11.70.
+const bool kVideoEnabled = false;

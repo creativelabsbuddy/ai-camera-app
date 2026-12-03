@@ -1,3 +1,4 @@
+import '../config/features_v1171.dart';
 import '../services/ai_gate.dart';
 import '../widgets/video_style_flow.dart';
 import 'video_screen.dart';
@@ -664,7 +665,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         MaterialPageRoute<void>(
           builder: (_) => VideoScreen(
             custom: true,
-            customPhotoFirst: !pick.video,
+            customPhotoFirst: !pick.video || !kVideoEnabled,
             photo: _current,
             lookPhoto: _current,
             tier: widget.tier,
@@ -674,6 +675,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       return;
     }
     if (pick.video) {
+      if (!kVideoEnabled) return; // v11.71 test phase: video off
       // v11.54: this photo → confirm sheet (presets) / Custom video.
       String? res;
       if (!pick.custom) {

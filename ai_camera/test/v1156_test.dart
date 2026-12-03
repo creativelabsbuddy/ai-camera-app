@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ai_camera/config/features_v1171.dart';
 import 'package:ai_camera/models/ai_style.dart';
 import 'package:ai_camera/screens/video_screen.dart';
 import 'package:ai_camera/services/account_service.dart';
@@ -110,7 +111,7 @@ void main() {
     await t.pump();
     expect(x('quick_photo_p1'), lessThan(x('quick_photo_vivid')));
     expect(x('quick_photo_p2'), lessThan(x('quick_photo_p3')));
-  });
+  }, skip: !kVideoEnabled); // v11.71: video off in the test phase
 
   testWidgets('Styles sheet: bookmark on photo + video cards; Custom opens the window by tab', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
@@ -154,7 +155,7 @@ void main() {
     await _settle(t);
     expect(pick?.custom, isTrue);
     expect(pick?.video, isTrue);
-  });
+  }, skip: !kVideoEnabled); // v11.71: video off in the test phase
 
   testWidgets('Custom window: AI Photo | AI Video segments, default by entry, switchable', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
@@ -191,7 +192,7 @@ void main() {
     await _settle(t, 4);
     expect(find.byKey(const ValueKey('video_prompt')), findsOneWidget);
     expect(find.byKey(const ValueKey('custom_photo_panel')), findsNothing);
-  });
+  }, skip: !kVideoEnabled); // v11.71: video off in the test phase
 
   group('samples', () {
     test('rows: http only, video has no BEFORE', () {

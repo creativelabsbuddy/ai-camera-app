@@ -17,6 +17,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/features_v1171.dart';
 import '../config/features_v1169.dart';
 import '../config/features_v1170.dart';
 import '../models/photo_look.dart';
@@ -429,10 +430,12 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     unawaited(_loadClearLimit());
     unawaited(_loadLensCheck());
     unawaited(StyleCatalog.instance.ensureLoaded());
-    unawaited(VideoStyleCatalog.instance.ensureLoaded()); // v11.54 quick row
+    if (kVideoEnabled) {
+      unawaited(VideoStyleCatalog.instance.ensureLoaded()); // v11.54 quick row
+    }
     unawaited(SavedStyles.instance.ensureLoaded()); // v11.56 saved styles
     unawaited(StyleSamples.instance.ensureLoaded()); // v11.56 before/after
-    unawaited(VideoService.instance.refreshOptions());
+    if (kVideoEnabled) unawaited(VideoService.instance.refreshOptions());
     unawaited(_loadStylesHint());
     unawaited(_refreshAccount());
     unawaited(_setupCamera());
@@ -797,8 +800,11 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     unawaited(_dismissStylesHint());
     final pick = await showStyleLibrarySheet(context);
     if (pick == null || !mounted) return;
-    if (pick.custom) return _openCustom(photoFirst: !pick.video);
-    if (pick.video) return _startVideoStyle(pick.style!);
+    if (pick.custom) return _openCustom(photoFirst: !pick.video || !kVideoEnabled);
+    if (pick.video) {
+      if (!kVideoEnabled) return; // v11.71 test phase: video off
+      return _startVideoStyle(pick.style!);
+    }
     await _applyStyle(pick.style);
   }
 
@@ -835,6 +841,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     String? resolution,
     bool startCustom = false,
   }) async {
+    if (!kVideoEnabled) return; // v11.71 test phase: video off
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => VideoScreen(
@@ -852,6 +859,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
   /// photo (or [photo] when already known) and opens the confirm sheet
   /// directly. No Take photo / gallery picker. No photo → toast and stop.
   Future<void> _startVideoStyle(AiStyle s, {File? photo}) async {
+    if (!kVideoEnabled) return; // v11.71 test phase: video off
     final f =
         photo ??
         (_lastShot != null && _lastShot!.existsSync() ? _lastShot : null);

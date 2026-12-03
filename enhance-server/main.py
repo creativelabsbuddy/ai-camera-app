@@ -1559,8 +1559,21 @@ def _video_override() -> dict:
         return {}
 
 
+# v11.71 test phase: video OFF for users (env VIDEO_ENABLED, default "0").
+# Off → no video styles, options say disabled, generate refuses before any
+# provider call or charge. Status / cancel of existing jobs keep working.
+VIDEO_ENABLED = _flag("VIDEO_ENABLED", "0")
+
+
+def _video_off_error() -> HTTPException:
+    return HTTPException(status_code=403, detail={
+        "reason": "video_off", "message": "AI Video is coming soon."})
+
+
 @app.get("/v1/video/styles")
 async def video_styles():
+    if not VIDEO_ENABLED:
+        return {"styles": [], "enabled": False}
     st = get_styles()
     return {"styles": [{**s.public_json(), "media_type": "video",
                         "credits": VP.credit_table(_video_override())}
@@ -1569,7 +1582,10 @@ async def video_styles():
 
 @app.get("/v1/video/options")
 async def video_options():
-    return {"credits": VP.credit_table(_video_override()), "minimax_enabled": VP.minimax_enabled(),
+    if not VIDEO_ENABLED:
+        return {"enabled": False, "credits": {}, "minimax_enabled": False,
+                "fast": {"enabled": False}}
+    return {"enabled": True, "credits": VP.credit_table(_video_override()), "minimax_enabled": VP.minimax_enabled(),
             "minimax": {"seconds": list(VP.MM_SECONDS), "resolutions": list(VP.MM_RES),
                         "aspect_ratios": list(VP.MM_ASPECTS), "label": "MiniMax H3"},
             # v11.65 Fast ⚡ (fal MiniMax H3 Max Turbo); credits = Standard for now (TBD).
@@ -1585,6 +1601,8 @@ async def video_generate(
     speed: str = Form("standard"),
 ):
     dev = _check_device(device_id)
+    if not VIDEO_ENABLED:
+        raise _video_off_error()  # v11.71: nothing called, nothing charged
     text = prompt
     fast = (speed or "").strip().lower() == "fast"  # v11.65 Fast ⚡ = fal
     if style_id:

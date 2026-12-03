@@ -40,3 +40,17 @@ def legacy_tiers(monkeypatch):
     monkeypatch.setattr(L, "SINGLE_TIER", False)
     monkeypatch.setattr(main, "UPSCALE_TIERS", {"full_hd": 1920, "ultra_hd": 2560})
     yield
+
+
+@pytest.fixture(autouse=True)
+def _video_on_for_older_tests(request, monkeypatch):
+    """v11.71: video is OFF by default (env VIDEO_ENABLED). Older video tests
+    run with it on; tests marked ``video_off`` keep the default."""
+    import main
+    if request.node.get_closest_marker("video_off") is None:
+        monkeypatch.setattr(main, "VIDEO_ENABLED", True)
+    yield
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "video_off: keep v11.71 VIDEO_ENABLED off")

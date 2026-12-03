@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
+import '../config/features_v1171.dart';
 import '../config/ai_config.dart';
 import '../models/ai_style.dart';
 import '../services/video_service.dart';
@@ -117,7 +118,8 @@ class _VideoScreenState extends State<VideoScreen> with SingleTickerProviderStat
   late final TabController _tabs;
 
   /// v11.56 Custom window section: true = AI Photo, false = AI Video.
-  late bool _aiPhoto = widget.custom && !widget.startCustom && widget.customPhotoFirst;
+  late bool _aiPhoto =
+      widget.custom && ((!widget.startCustom && widget.customPhotoFirst) || !kVideoEnabled);
   final _svc = VideoService.instance;
   final _prompt = TextEditingController();
 
@@ -261,6 +263,8 @@ class _VideoScreenState extends State<VideoScreen> with SingleTickerProviderStat
     appBar: AppBar(title: const Text('Custom')),
     body: Column(
       children: [
+        // v11.71 test phase: AI Photo only (no AI Video segment).
+        if (kVideoEnabled)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: SizedBox(

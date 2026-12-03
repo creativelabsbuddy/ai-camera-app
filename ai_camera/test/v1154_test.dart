@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ai_camera/config/features_v1171.dart';
 import 'package:ai_camera/main.dart';
 import 'package:ai_camera/models/ai_style.dart';
 import 'package:ai_camera/models/style_category.dart';
@@ -165,7 +166,7 @@ void main() {
     expect(find.byKey(const ValueKey('video_confirm_sheet')), findsNothing);
     expect(find.text('Take a photo first'), findsOneWidget);
     await t.pump(const Duration(seconds: 3));
-  });
+  }, skip: !kVideoEnabled); // v11.71: video off in the test phase
 
   testWidgets('tooltip is not shown again once seen; tap dismisses', (t) async {
     SharedPreferences.setMockInitialValues({kStylesHintSeenKey: true});

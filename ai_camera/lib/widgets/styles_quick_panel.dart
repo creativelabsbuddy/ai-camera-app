@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../config/features_v1171.dart';
 import '../models/ai_style.dart';
 import '../services/saved_styles.dart';
 import '../services/style_catalog.dart';
@@ -74,7 +75,10 @@ class StylesQuickPanel extends StatelessWidget {
                                 photoDefaults,
                                 photoDefaults,
                               ),
-                              orderWithSaved(savedVideo, videos, videos),
+                              // v11.71 test phase: no video cards.
+                              kVideoEnabled
+                                  ? orderWithSaved(savedVideo, videos, videos)
+                                  : const <AiStyle>[],
                               savedPhoto.toSet(),
                               savedVideo.toSet(),
                             );

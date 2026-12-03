@@ -1,3 +1,4 @@
+import 'package:ai_camera/config/features_v1171.dart';
 import 'package:ai_camera/main.dart';
 import 'package:ai_camera/services/account_service.dart';
 import 'package:flutter/material.dart';
@@ -86,7 +87,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byKey(const ValueKey('style_library_sheet')), findsOneWidget);
-      expect(find.byKey(const ValueKey('styles_tab_photo')), findsOneWidget);
+      // v11.71: Photo | Video tabs only while video is on.
+      expect(
+        find.byKey(const ValueKey('styles_tab_photo')),
+        kVideoEnabled ? findsOneWidget : findsNothing,
+      );
       expect(find.byKey(const ValueKey('style_card_custom')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const ValueKey('photo_card_paris_eiffel')));
       await tester.pump(const Duration(milliseconds: 200));
