@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ai_camera/config/features_v1171.dart';
 import 'package:ai_camera/models/ai_style.dart';
 import 'package:ai_camera/models/quality_tier.dart';
 import 'package:ai_camera/screens/look_screen.dart';
@@ -577,18 +578,22 @@ void main() {
         }
         final field = find.byKey(const ValueKey('custom_prompt_field'));
         expect(tester.widget<TextField>(field).maxLength, 200);
-        expect(find.byKey(const ValueKey('custom_tier_hd')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('custom_tier_full_hd')),
-          findsOneWidget,
-        );
+        // v11.71 kNoCustomTierChips: no HD / Full HD chips, always HD (🪙1).
+        final chips = kNoCustomTierChips ? findsNothing : findsOneWidget;
+        expect(find.byKey(const ValueKey('custom_tier_hd')), chips);
+        expect(find.byKey(const ValueKey('custom_tier_full_hd')), chips);
         expect(
           find.byKey(const ValueKey('custom_tier_ultra_hd')),
           findsNothing,
         );
         expect(find.byKey(const ValueKey('custom_tier_4k')), findsNothing);
-        // 4K capture tier → defaults to Full HD (🪙2).
-        expect(find.byWidgetPredicate((w) => isCreditText(w, 'Apply · 🪙2')), findsOneWidget);
+        // 4K capture tier → Full HD (🪙2) with chips; HD (🪙1) without.
+        expect(
+          find.byWidgetPredicate(
+            (w) => isCreditText(w, kNoCustomTierChips ? 'Apply · 🪙1' : 'Apply · 🪙2'),
+          ),
+          findsOneWidget,
+        );
         // v11.56: "Prompt" title + field, no example chips.
         expect(find.byKey(const ValueKey('custom_example_Black suit')), findsNothing);
         expect(find.text('Black suit'), findsNothing);

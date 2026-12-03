@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 
+import '../config/features_v1171.dart';
 import '../services/custom_prompt_policy.dart';
 import '../services/enhance_policy.dart';
-import '../services/look_service.dart' show kLookTiers, lookTierFor;
+import '../services/look_service.dart' show customTierFor, kLookTiers;
 import '../models/ai_style.dart';
 import '../models/quality_tier.dart';
 import '../services/account_service.dart';
@@ -123,7 +124,7 @@ class _LookSheet extends StatefulWidget {
 }
 
 class _LookSheetState extends State<_LookSheet> {
-  late QualityTier _tier = lookTierFor(widget.tier);
+  late QualityTier _tier = customTierFor(widget.tier); // v11.71
   late final TextEditingController _prompt = TextEditingController(
     text: widget.initialPrompt ?? '',
   );
@@ -311,6 +312,8 @@ class _LookSheetState extends State<_LookSheet> {
                         border: const OutlineInputBorder(),
                       ),
                     ),
+                    // v11.71: no HD / Full HD chips ([kNoCustomTierChips]).
+                    if (!kNoCustomTierChips)
                     Wrap(
                       spacing: 6,
                       children: [

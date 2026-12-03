@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../config/features_v1171.dart';
 import '../config/ai_config.dart';
 import '../models/ai_style.dart';
 import '../models/quality_tier.dart';
@@ -32,6 +33,11 @@ const List<QualityTier> kLookTiers = [QualityTier.hd, QualityTier.fullHd];
 
 /// Clamp any capture tier to a look tier (UHD / 4K → Full HD).
 QualityTier lookTierFor(QualityTier t) => t.isPremium ? QualityTier.fullHd : t;
+
+/// v11.71 the tier of a custom prompt change: always HD with
+/// [kNoCustomTierChips] (no HD / Full HD chips), else [lookTierFor].
+QualityTier customTierFor(QualityTier t) =>
+    kNoCustomTierChips ? QualityTier.hd : lookTierFor(t);
 
 /// One AI look request: a library style OR a custom prompt. Always ONE
 /// image (v11.56: the "4 variations" option was removed).

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 
+import '../config/features_v1171.dart';
 import '../models/quality_tier.dart';
 import '../screens/look_screen.dart';
 import '../services/custom_prompt_policy.dart';
@@ -36,7 +37,7 @@ class CustomPhotoPanel extends StatefulWidget {
 
 class _CustomPhotoPanelState extends State<CustomPhotoPanel> {
   final _prompt = TextEditingController();
-  late QualityTier _tier = lookTierFor(widget.tier);
+  late QualityTier _tier = customTierFor(widget.tier); // v11.71
   late File? _photo = widget.photo;
 
   String? get _blocked => blockedCustomPromptReason(_prompt.text);
@@ -97,6 +98,8 @@ class _CustomPhotoPanelState extends State<CustomPhotoPanel> {
             border: const OutlineInputBorder(),
           ),
         ),
+        // v11.71: no HD / Full HD chips ([kNoCustomTierChips]).
+        if (!kNoCustomTierChips)
         Wrap(
           spacing: 6,
           children: [

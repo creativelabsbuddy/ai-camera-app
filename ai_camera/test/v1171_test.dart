@@ -9,6 +9,7 @@ import 'package:ai_camera/screens/video_screen.dart';
 import 'package:ai_camera/services/ai_call.dart';
 import 'package:ai_camera/services/edit_v1170.dart';
 import 'package:ai_camera/services/enhance_service.dart';
+import 'package:ai_camera/services/look_service.dart' show customTierFor;
 import 'package:ai_camera/services/tone.dart';
 import 'package:image/image.dart' as img;
 import 'package:ai_camera/services/account_service.dart';
@@ -266,6 +267,20 @@ void main() {
       expect(chips, greaterThan(top));
       expect(chips, lessThan(topEnd));
       expect(h, contains('if (_showZoomModeChip && !kZoomChipsInTopBar)'));
+    });
+  });
+
+  group('item 8 no custom prompt HD / Full HD chips', () {
+    test('custom change is always the HD tier', () {
+      expect(kNoCustomTierChips, isTrue);
+      for (final t in QualityTier.values) {
+        expect(customTierFor(t), QualityTier.hd);
+      }
+      for (final f in ['lib/widgets/custom_photo_panel.dart', 'lib/widgets/look_sheet.dart']) {
+        final src = File(f).readAsStringSync();
+        expect(src, contains('if (!kNoCustomTierChips)'), reason: f);
+        expect(src, contains('customTierFor(widget.tier)'), reason: f);
+      }
     });
   });
 }

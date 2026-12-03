@@ -42,3 +42,8 @@ const bool kAutoRetouchToggle = true;
 /// Zoom mode + Bright spot chips sit in the TOP BAR (next to Flash, where
 /// there is empty space) instead of over the viewfinder. False → v11.70.
 const bool kZoomChipsInTopBar = true;
+
+/// Custom prompt (AI Photo): no HD / Full HD chips — every custom change is
+/// the one HD tier (Flare low, the existing HD credit), like Pro AI
+/// enhance since v11.70. False → the v11.70 HD / Full HD chips.
+const bool kNoCustomTierChips = true;
