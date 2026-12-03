@@ -74,7 +74,7 @@ void main() {
     final e = File('lib/services/enhance_service.dart').readAsStringSync();
     expect(
       e.indexOf('framingCheck('),
-      lessThan(e.indexOf('await _account.commitLocal(spec);')),
+      lessThan(e.indexOf('await _account.commitLocal(chargeSpec);')), // v11.71
     );
   });
 }
