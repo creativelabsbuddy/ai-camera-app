@@ -172,15 +172,19 @@ void main() {
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       expect(find.text('Choose AI quality'), findsOneWidget);
-      for (final n in ['HD', 'Full HD', 'Ultra HD']) {
-        expect(find.text(n), findsOneWidget);
+      // v11.71: the sheet lists QualityTier.activePicker (single tier →
+      // HD only; kUhdTier → HD / Ultra HD; v11.69 tiers → all three).
+      for (final q in QualityTier.activePicker) {
+        expect(find.text(q.label), findsOneWidget);
+        expect(
+          find.text('${q.credits} credit${q.credits == 1 ? '' : 's'}'),
+          findsOneWidget,
+        );
       }
       expect(find.text('2K'), findsNothing);
+      expect(find.text('4K'), findsNothing);
       expect(find.textContaining('Coming soon'), findsNothing);
       expect(find.textContaining('~'), findsNothing);
-      expect(find.text('1 credit'), findsOneWidget);
-      expect(find.text('2 credits'), findsOneWidget);
-      expect(find.text('4 credits'), findsOneWidget);
       expect(
         QualityTier.picker.map((q) => q.credits).toList(),
         [1, 2, 4],
