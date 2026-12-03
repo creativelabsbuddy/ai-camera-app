@@ -1,0 +1,302 @@
+{
+ "coin_shake": {
+  "global": {
+   "psnr": 35.98,
+   "sharp": 0.771,
+   "ghost99": 15.2,
+   "log": [
+    "mode=global used=8/8 ms=89 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(6,0) plain",
+    "f2 global=(0,-6) plain",
+    "f3 global=(0,0) plain",
+    "f4 global=(-6,0) plain",
+    "f5 global=(0,3) plain",
+    "f6 global=(3,-6) plain",
+    "f7 global=(0,-3) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 38.06,
+   "sharp": 0.949,
+   "ghost99": 10.9,
+   "log": [
+    "mode=tile used=7/8 ms=607 addMs=484 sigmaHalf=3.34 phases=32,131,83,85,149",
+    "f1 global=(6,0) ok 1.00 242ms",
+    "f2 global=(0,-6) ok 1.00 152ms",
+    "f3 global=(0,0) ok 1.00 14ms",
+    "f4 global=(-6,0) ok 1.00 16ms",
+    "f5 global=(0,3) ok 1.00 45ms",
+    "f6 global=(3,-6) ok 1.00 10ms",
+    "f7 global=(0,-3) blurry 0.39 1ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.49,
+   "sharp": 1.089,
+   "ghost99": 32.3
+  }
+ },
+ "street_shake": {
+  "global": {
+   "psnr": 35.4,
+   "sharp": 0.79,
+   "ghost99": 23.2,
+   "log": [
+    "mode=global used=8/8 ms=349 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(0,0) plain",
+    "f2 global=(0,0) plain",
+    "f3 global=(4,2) plain",
+    "f4 global=(-2,-4) plain",
+    "f5 global=(0,2) plain",
+    "f6 global=(4,4) plain",
+    "f7 global=(2,4) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 37.93,
+   "sharp": 0.96,
+   "ghost99": 14.3,
+   "log": [
+    "mode=tile used=7/8 ms=611 addMs=512 sigmaHalf=3.15 phases=20,144,82,138,124",
+    "f1 global=(0,0) ok 1.00 249ms",
+    "f2 global=(0,0) ok 1.00 161ms",
+    "f3 global=(4,2) ok 1.00 10ms",
+    "f4 global=(-2,-4) ok 0.99 34ms",
+    "f5 global=(0,2) ok 0.99 37ms",
+    "f6 global=(4,4) ok 0.99 17ms",
+    "f7 global=(2,4) blurry 0.57 2ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.81,
+   "sharp": 1.032,
+   "ghost99": 32.0
+  }
+ },
+ "micro_shake": {
+  "global": {
+   "psnr": 36.24,
+   "sharp": 0.898,
+   "ghost99": 12.2,
+   "log": [
+    "mode=global used=8/8 ms=471 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(6,0) plain",
+    "f2 global=(0,-6) plain",
+    "f3 global=(0,0) plain",
+    "f4 global=(-3,0) plain",
+    "f5 global=(0,3) plain",
+    "f6 global=(3,-6) plain",
+    "f7 global=(0,-3) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 38.31,
+   "sharp": 0.98,
+   "ghost99": 9.7,
+   "log": [
+    "mode=tile used=7/8 ms=605 addMs=480 sigmaHalf=3.34 phases=32,73,95,132,145",
+    "f1 global=(6,0) ok 1.00 227ms",
+    "f2 global=(0,-6) ok 1.00 199ms",
+    "f3 global=(0,0) ok 1.00 17ms",
+    "f4 global=(-3,0) ok 1.00 11ms",
+    "f5 global=(0,3) ok 1.00 12ms",
+    "f6 global=(3,-6) ok 1.00 10ms",
+    "f7 global=(0,-3) blurry 0.69 2ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.45,
+   "sharp": 1.537,
+   "ghost99": 33.3
+  }
+ },
+ "street_strong": {
+  "global": {
+   "psnr": 34.88,
+   "sharp": 0.689,
+   "ghost99": 24.4,
+   "log": [
+    "mode=global used=8/8 ms=268 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(-2,0) plain",
+    "f2 global=(0,2) plain",
+    "f3 global=(8,4) plain",
+    "f4 global=(-4,-11) plain",
+    "f5 global=(0,6) plain",
+    "f6 global=(8,8) plain",
+    "f7 global=(4,8) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 37.9,
+   "sharp": 0.958,
+   "ghost99": 14.2,
+   "log": [
+    "mode=tile used=7/8 ms=566 addMs=449 sigmaHalf=3.15 phases=15,68,48,199,114",
+    "f1 global=(-2,0) ok 1.00 268ms",
+    "f2 global=(0,2) ok 1.00 143ms",
+    "f3 global=(8,4) ok 1.00 8ms",
+    "f4 global=(-4,-11) ok 0.99 8ms",
+    "f5 global=(0,6) ok 0.99 8ms",
+    "f6 global=(8,8) ok 0.99 9ms",
+    "f7 global=(4,8) blurry 0.55 2ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.81,
+   "sharp": 1.032,
+   "ghost99": 32.0
+  }
+ },
+ "street_noisy": {
+  "global": {
+   "psnr": 31.19,
+   "sharp": 0.788,
+   "ghost99": 27.7,
+   "log": [
+    "mode=global used=8/8 ms=263 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(0,0) plain",
+    "f2 global=(0,0) plain",
+    "f3 global=(4,2) plain",
+    "f4 global=(-2,-4) plain",
+    "f5 global=(0,2) plain",
+    "f6 global=(4,4) plain",
+    "f7 global=(2,4) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 33.3,
+   "sharp": 0.927,
+   "ghost99": 20.9,
+   "log": [
+    "mode=tile used=7/8 ms=564 addMs=444 sigmaHalf=5.31 phases=15,105,70,133,116",
+    "f1 global=(0,0) ok 1.00 268ms",
+    "f2 global=(0,0) ok 1.00 85ms",
+    "f3 global=(4,2) ok 1.00 12ms",
+    "f4 global=(-2,-4) ok 1.00 10ms",
+    "f5 global=(0,2) ok 1.00 43ms",
+    "f6 global=(4,4) ok 1.00 20ms",
+    "f7 global=(2,4) blurry 0.57 2ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 23.07,
+   "sharp": 1.082,
+   "ghost99": 55.6
+  }
+ },
+ "street_static": {
+  "global": {
+   "psnr": 36.54,
+   "sharp": 0.999,
+   "ghost99": 11.9,
+   "log": [
+    "mode=global used=8/8 ms=350 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(0,0) plain",
+    "f2 global=(0,0) plain",
+    "f3 global=(0,0) plain",
+    "f4 global=(0,0) plain",
+    "f5 global=(0,0) plain",
+    "f6 global=(0,0) plain",
+    "f7 global=(0,0) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 38.57,
+   "sharp": 0.978,
+   "ghost99": 12.1,
+   "log": [
+    "mode=tile used=8/8 ms=583 addMs=470 sigmaHalf=3.15 phases=18,81,57,189,123",
+    "f1 global=(0,0) ok 1.00 256ms",
+    "f2 global=(0,0) ok 1.00 125ms",
+    "f3 global=(0,0) ok 1.00 44ms",
+    "f4 global=(0,0) ok 1.00 9ms",
+    "f5 global=(0,0) ok 1.00 11ms",
+    "f6 global=(0,0) ok 1.00 11ms",
+    "f7 global=(0,0) ok 1.00 9ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.81,
+   "sharp": 1.032,
+   "ghost99": 32.0
+  }
+ },
+ "big_2400_rot": {
+  "global": {
+   "psnr": 35.89,
+   "sharp": 0.831,
+   "ghost99": 18.5,
+   "log": [
+    "mode=global used=8/8 ms=340 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(8,-4) plain",
+    "f2 global=(8,-8) plain",
+    "f3 global=(4,0) plain",
+    "f4 global=(0,-8) plain",
+    "f5 global=(4,-4) plain",
+    "f6 global=(4,0) plain",
+    "f7 global=(0,0) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 38.36,
+   "sharp": 0.981,
+   "ghost99": 10.8,
+   "log": [
+    "mode=tile used=7/8 ms=1174 addMs=937 sigmaHalf=3.15 phases=76,340,243,159,108",
+    "f1 global=(8,-4) ok 1.00 349ms",
+    "f2 global=(8,-8) ok 1.00 162ms",
+    "f3 global=(4,0) ok 1.00 98ms",
+    "f4 global=(0,-8) ok 1.00 243ms",
+    "f5 global=(4,-4) ok 1.00 34ms",
+    "f6 global=(4,0) ok 1.00 40ms",
+    "f7 global=(0,0) blurry 0.68 8ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.81,
+   "sharp": 1.116,
+   "ghost99": 32.0
+  }
+ },
+ "coin_10frames": {
+  "global": {
+   "psnr": 36.77,
+   "sharp": 0.796,
+   "ghost99": 14.9,
+   "log": [
+    "mode=global used=10/10 ms=418 addMs=0 sigmaHalf=0.00 phases=0,0,0,0,0",
+    "f1 global=(3,0) plain",
+    "f2 global=(-3,-3) plain",
+    "f3 global=(-3,3) plain",
+    "f4 global=(-3,0) plain",
+    "f5 global=(6,-3) plain",
+    "f6 global=(-3,0) plain",
+    "f7 global=(0,-3) plain",
+    "f8 global=(-6,-3) plain",
+    "f9 global=(-3,3) plain"
+   ]
+  },
+  "tile": {
+   "psnr": 39.14,
+   "sharp": 0.941,
+   "ghost99": 10.0,
+   "log": [
+    "mode=tile used=9/10 ms=693 addMs=557 sigmaHalf=3.34 phases=31,139,88,141,155",
+    "f1 global=(3,0) ok 1.00 230ms",
+    "f2 global=(-3,-3) ok 1.00 191ms",
+    "f3 global=(-3,3) ok 1.00 22ms",
+    "f4 global=(-3,0) ok 1.00 22ms",
+    "f5 global=(6,-3) ok 1.00 56ms",
+    "f6 global=(-3,0) ok 1.00 11ms",
+    "f7 global=(0,-3) ok 1.00 10ms",
+    "f8 global=(-6,-3) ok 0.99 9ms",
+    "f9 global=(-3,3) blurry 0.38 1ms"
+   ]
+  },
+  "ref_only": {
+   "psnr": 27.47,
+   "sharp": 1.086,
+   "ghost99": 32.6
+  }
+ }
+}

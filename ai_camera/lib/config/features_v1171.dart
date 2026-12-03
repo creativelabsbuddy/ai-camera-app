@@ -68,3 +68,15 @@ const bool kFlareColorBoost = true;
 /// AND the live analysis stream still works in HDR; any bind failure falls
 /// back to the plain camera. False → never requested (the v11.70 path).
 const bool kNormalHdrExtension = true;
+
+/// Normal Night multiframe: tile alignment (native TileAlign.kt). Each
+/// 32 px tile is matched around the frame's global shift; unmatched tiles
+/// and moving / ghost pixels take the reference frame, blurry or mostly
+/// unmatched frames are dropped (no double edges). Tested offline on
+/// synthetic bursts only. False → the v11.70 one-shift-per-frame merge.
+const bool kNightTileAlign = true;
+
+/// Pro Night (AI): no multiframe merge — the burst is still taken, but only
+/// the sharpest single frame is kept (darker / noisier is fine, the AI
+/// cleans it). False → the v11.70 merge for Pro Night too.
+const bool kProNightSharpestFrame = true;

@@ -30,7 +30,19 @@ class NightMerge(
     private val w: Int,
     private val h: Int,
     private val tone: String,
+    /**
+     * v11.71 "global" (v11.70: one shift per frame), "tile" (Normal Night:
+     * per-32 px tile alignment around the global shift, blurry / unmatched
+     * frames and ghost pixels dropped — TileAlign.kt) or "sharpest" (Pro
+     * Night: no merge, the sharpest single frame of the burst is kept).
+     */
+    align: String = "global",
 ) {
+    val align: String = if (align == "tile" || align == "sharpest") align else "global"
+    private var tiles: TileMerger? = null
+    private var bestSharp = -1.0
+    /** Per-frame alignment notes (debug / result map). */
+    val notes = ArrayList<String>()
     private val cw = (w + 1) / 2
     private val ch = (h + 1) / 2
     private val sumY = ShortArray(w * h)
@@ -143,6 +155,7 @@ class NightMerge(
     /** Accumulate the frame in the scratch planes; returns false if rejected. */
     fun addLoaded(): Boolean {
         offered++
+        if (align == "sharpest") return keepIfSharpest()
         val sw = 160
         val sh = max(1, (160.0 * h / w).roundToInt())
         val small = proxy(sw, sh)
@@ -154,6 +167,14 @@ class NightMerge(
         if (ref == null || refS == null) {
             refProxy = big
             refProxySmall = small
+            if (align == "tile") {
+                try {
+                    tiles = TileMerger(w, h).also { it.setRef(y8, u8, v8) }
+                } catch (e: OutOfMemoryError) {
+                    tiles = null // global path for this burst
+                    notes.add("tile setRef OOM: global")
+                }
+            }
         } else {
             var best = Double.MAX_VALUE
             var bx = 0
@@ -178,6 +199,26 @@ class NightMerge(
             if (best > MAX_ALIGN_ERR) return false
             dx = (fx.toDouble() * w / pw).roundToInt()
             dy = (fy.toDouble() * h / ph).roundToInt()
+            val tm = tiles
+            if (tm != null) {
+                val ok = try {
+                    tm.add(y8, u8, v8, dx, dy, sumY, sumU, sumV)
+                } catch (e: OutOfMemoryError) {
+                    // Nothing was accumulated before the allocations failed
+                    // (proxies first) → global path from here on.
+                    tm.close()
+                    tiles = null
+                    notes.add("f$offered tile OOM: global")
+                    null
+                }
+                if (ok != null) {
+                    notes.add("f$offered (${dx},${dy}) ${tm.lastReason}")
+                    if (!ok) return false
+                    used++
+                    shifts.add(intArrayOf(dx, dy))
+                    return true
+                }
+            }
         }
         // Accumulate with the shift (clamped sampling at the borders).
         for (r in 0 until h) {
@@ -204,6 +245,29 @@ class NightMerge(
         return true
     }
 
+    /** Pro Night: keep only the sharpest frame (the sums hold one frame). */
+    private fun keepIfSharpest(): Boolean {
+        val tm = tiles ?: TileMerger(w, h).also { tiles = it }
+        val sh = tm.sharpnessOf(y8)
+        notes.add("f$offered sharp ${"%.2f".format(sh)}")
+        if (sh <= bestSharp) return false
+        bestSharp = sh
+        for (i in 0 until w * h) sumY[i] = (y8[i].toInt() and 255).toShort()
+        for (i in 0 until cw * ch) {
+            sumU[i] = (u8[i].toInt() and 255).toShort()
+            sumV[i] = (v8[i].toInt() and 255).toShort()
+        }
+        used = 1
+        shifts.clear()
+        shifts.add(intArrayOf(0, 0))
+        keptFrame = offered
+        return true
+    }
+
+    /** 1-based index of the kept frame ("sharpest"). */
+    var keptFrame = 0
+        private set
+
     class Output(
         val path: String,
         val width: Int,
@@ -216,6 +280,8 @@ class NightMerge(
 
     /** Average + tone map + denoise → upright JPEG at [outPath]. */
     fun finish(outPath: String, rotationDegrees: Int, quality: Int = 94): Output {
+        tiles?.close()
+        tiles = null
         val n = max(1, used)
         // Histogram of the averaged luma (4096 bins over 0..1).
         val bins = 4096
@@ -360,7 +426,7 @@ class NightMerge(
          * Merge camera-plugin JPEG frames (fallback when Camera2 manual capture
          * isn't available). Frames are decoded one at a time (≤ ~9 MP).
          */
-        fun mergeJpegs(paths: List<String>, outPath: String, tone: String): Map<String, Any?> {
+        fun mergeJpegs(paths: List<String>, outPath: String, tone: String, align: String = "global"): Map<String, Any?> {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(paths[0], bounds)
             var sample = 1
@@ -373,7 +439,7 @@ class NightMerge(
                 ?: throw IllegalArgumentException("cannot decode frame")
             val w = first.width
             val h = first.height
-            val m = NightMerge(w, h, tone)
+            val m = NightMerge(w, h, tone, align)
             m.loadBitmap(first)
             first.recycle()
             m.addLoaded()
@@ -418,6 +484,9 @@ class NightMerge(
             "toneA" to o.toneA,
             "manual" to manual,
             "shifts" to shifts.map { listOf(it[0], it[1]) },
+            "align" to align,
+            "keptFrame" to keptFrame,
+            "notes" to notes.toList(),
         ).apply { putAll(extra) }
 }
 

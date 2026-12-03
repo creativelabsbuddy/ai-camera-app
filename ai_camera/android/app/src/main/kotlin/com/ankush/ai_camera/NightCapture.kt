@@ -61,6 +61,8 @@ object NightCapture {
         val zoom: Double,
         val tone: String,
         val outDir: String,
+        /** v11.71: "global" | "tile" (Normal Night) | "sharpest" (Pro Night). */
+        val align: String = "global",
     )
 
     @SuppressLint("MissingPermission")
@@ -210,7 +212,7 @@ object NightCapture {
             }.build()
 
             // -- burst + streaming merge ---------------------------------------
-            val merge = NightMerge(main.width, main.height, plan.tone)
+            val merge = NightMerge(main.width, main.height, plan.tone, plan.align)
             val done = CountDownLatch(plan.frames)
             val arrived = AtomicInteger(0)
             mainReader.setOnImageAvailableListener({ r ->
@@ -241,7 +243,9 @@ object NightCapture {
                     done.countDown()
                 }
             }, handler)
-            val perFrameMs = max(frameExpNs / 1_000_000L, 66L) + 400L
+            // v11.71: tile alignment costs more per frame on the worker.
+            val perFrameMs = max(frameExpNs / 1_000_000L, 66L) + 400L +
+                (if (plan.align == "tile") 400L else 0L)
             done.await(2_000L + plan.frames * perFrameMs, TimeUnit.MILLISECONDS)
             try {
                 ses.close()

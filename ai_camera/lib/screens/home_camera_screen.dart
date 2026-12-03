@@ -68,6 +68,7 @@ import '../services/pose_catalog.dart';
 import '../services/scene_suggest.dart';
 import '../services/night_pipeline.dart';
 import '../services/hdr_extension.dart';
+import '../services/night_align.dart';
 import '../services/zoom_ladder.dart';
 import '../services/image_register.dart' show GreyImage, Similarity;
 import '../services/tracked_source.dart';
@@ -802,7 +803,8 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     unawaited(_dismissStylesHint());
     final pick = await showStyleLibrarySheet(context);
     if (pick == null || !mounted) return;
-    if (pick.custom) return _openCustom(photoFirst: !pick.video || !kVideoEnabled);
+    if (pick.custom)
+      return _openCustom(photoFirst: !pick.video || !kVideoEnabled);
     if (pick.video) {
       if (!kVideoEnabled) return; // v11.71 test phase: video off
       return _startVideoStyle(pick.style!);
@@ -2720,11 +2722,8 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
   String _hdrState = 'off';
   final Set<String> _hdrRefused = {};
 
-  bool get _hdrWanted => normalHdrWanted(
-    mode: _mode,
-    shoot: _shootMode,
-    night: _night,
-  );
+  bool get _hdrWanted =>
+      normalHdrWanted(mode: _mode, shoot: _shootMode, night: _night);
 
   /// Mode / shoot mode changed: HDR on ↔ off needs a camera re-open (the
   /// extension is chosen at bind time). Skipped while busy (applied at the
@@ -2870,7 +2869,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
           _holdSteady = true;
           _nightStage = 'Hold still';
         });
-        (path, note) = await _nightBurst(c, plan);
+        (path, note) = await _nightBurst(c, plan, nightAlignFor(pro: pro));
       }
     } catch (e) {
       if (mounted) _snack('Night capture failed: $e');
@@ -2962,6 +2961,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
   Future<(String, String)> _nightBurst(
     CameraController c,
     NightPlan plan,
+    String align, // v11.71: nightAlignFor (tile / sharpest / global)
   ) async {
     final desc = _description;
     final dir = (await getTemporaryDirectory()).path;
@@ -2982,6 +2982,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
           plan: plan,
           zoom: camZoom,
           outDir: dir,
+          align: align,
         );
         debugPrint('Native night: $r');
       } catch (e) {
@@ -2995,19 +2996,30 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
         debugPrint('Camera reopen after night failed: $e');
         if (mounted) unawaited(_setupCamera());
       }
-      if (r != null) return (r.path, _nightNote(r.used, manual: r.manual));
+      if (r != null) {
+        return (
+          r.path,
+          nightNoteFor(
+            used: r.used,
+            offered: r.offered,
+            align: r.align,
+            manual: r.manual,
+          ),
+        );
+      }
     }
     final c2 = _controller;
     if (c2 == null || !c2.value.isInitialized) {
       throw StateError('Camera not ready');
     }
-    return _pluginNightBurst(c2, plan, dir);
+    return _pluginNightBurst(c2, plan, dir, align);
   }
 
   Future<(String, String)> _pluginNightBurst(
     CameraController c,
     NightPlan plan,
     String dir,
+    String align,
   ) async {
     final ourAf = await _preCapture();
     final paths = <String>[];
@@ -3040,11 +3052,17 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
         paths: paths,
         out: '$dir/night_merge_${DateTime.now().microsecondsSinceEpoch}.jpg',
         tone: plan.tone,
+        align: align,
       );
-      return (r.path, _nightNote(r.used));
+      return (
+        r.path,
+        nightNoteFor(used: r.used, offered: r.offered, align: r.align),
+      );
     } catch (e) {
       debugPrint('Native merge failed, Dart merge: $e');
     }
+    // Pro Night never merges (v11.71): no native pick → the first frame.
+    if (align == 'sharpest') return (paths.first, 'Night');
     try {
       final r = await mergeNightFrames(paths, dir);
       return (r.path, _nightNote(r.used));

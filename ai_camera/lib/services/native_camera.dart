@@ -120,6 +120,8 @@ class NightMergeResult {
     this.frameExposureMs,
     this.frameIso,
     this.mean,
+    this.align = 'global',
+    this.keptFrame = 0,
   });
 
   final String path;
@@ -132,6 +134,12 @@ class NightMergeResult {
   final int? frameIso;
   final double? mean;
 
+  /// v11.71: "global" | "tile" | "sharpest" (what the native merge did).
+  final String align;
+
+  /// 1-based kept frame for "sharpest" (0 otherwise).
+  final int keptFrame;
+
   static NightMergeResult fromMap(Map<String, Object?> m) => NightMergeResult(
     path: '${m['path']}',
     used: (m['used'] as num?)?.toInt() ?? 1,
@@ -140,11 +148,14 @@ class NightMergeResult {
     frameExposureMs: (m['frameExposureMs'] as num?)?.toDouble(),
     frameIso: (m['frameIso'] as num?)?.toInt(),
     mean: (m['mean'] as num?)?.toDouble(),
+    align: m['align'] is String ? m['align'] as String : 'global',
+    keptFrame: (m['keptFrame'] as num?)?.toInt() ?? 0,
   );
 
   @override
   String toString() =>
-      'NightMergeResult($used/$offered, manual=$manual, '
+      'NightMergeResult($used/$offered, align=$align, kept=$keptFrame, '
+      'manual=$manual, '
       'exp=${frameExposureMs?.toStringAsFixed(1)}ms, iso=$frameIso, '
       'mean=${mean?.toStringAsFixed(3)})';
 }
@@ -159,6 +170,7 @@ class NightBridge {
     required NightPlan plan,
     required double zoom,
     required String outDir,
+    String align = 'global',
   }) async {
     final m = await _ch
         .invokeMapMethod<String, Object?>('capture', {
@@ -169,6 +181,7 @@ class NightBridge {
           'zoom': zoom,
           'tone': plan.tone.name,
           'outDir': outDir,
+          'align': align,
         })
         .timeout(Duration(seconds: 12 + plan.frames));
     if (m == null) throw StateError('night capture returned nothing');
@@ -180,12 +193,14 @@ class NightBridge {
     required List<String> paths,
     required String out,
     required NightTone tone,
+    String align = 'global',
   }) async {
     final m = await _ch
         .invokeMapMethod<String, Object?>('mergeJpegs', {
           'paths': paths,
           'out': out,
           'tone': tone.name,
+          'align': align,
         })
         .timeout(const Duration(seconds: 40));
     if (m == null) throw StateError('night merge returned nothing');

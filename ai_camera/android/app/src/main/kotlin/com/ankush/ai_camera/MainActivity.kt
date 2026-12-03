@@ -149,6 +149,7 @@ class MainActivity : FlutterActivity() {
                                 zoom = call.argument<Double>("zoom") ?: 1.0,
                                 tone = call.argument<String>("tone") ?: "bright",
                                 outDir = call.argument<String>("outDir")!!,
+                                align = call.argument<String>("align") ?: "global",
                             )
                         } catch (t: Throwable) {
                             result.error("bad_args", t.message, null)
@@ -170,13 +171,14 @@ class MainActivity : FlutterActivity() {
                         val paths = call.argument<List<String>>("paths")
                         val out = call.argument<String>("out")
                         val tone = call.argument<String>("tone") ?: "bright"
+                        val align = call.argument<String>("align") ?: "global"
                         if (paths.isNullOrEmpty() || out == null) {
                             result.error("bad_args", "paths/out required", null)
                             return@setMethodCallHandler
                         }
                         Thread {
                             try {
-                                val r = NightMerge.mergeJpegs(paths, out, tone)
+                                val r = NightMerge.mergeJpegs(paths, out, tone, align)
                                 runOnUiThread { result.success(r) }
                             } catch (t: Throwable) {
                                 runOnUiThread {
