@@ -67,8 +67,22 @@ class ProcessCameraProviderProxyApi extends PigeonApiProcessCameraProvider {
       @NonNull List<? extends UseCase> useCases) {
     final LifecycleOwner lifecycleOwner = getPigeonRegistrar().getLifecycleOwner();
     if (lifecycleOwner != null) {
-      final Camera bound = pigeonInstance.bindToLifecycle(
-          lifecycleOwner, cameraSelector, useCases.toArray(new UseCase[0]));
+      // AI Camera fork (v11.71): HDR Extension selector where wanted and
+      // supported; any HDR bind failure → the plain selector (old path).
+      final CameraSelector sel = HdrExtension.select(cameraSelector, useCases);
+      Camera bound;
+      try {
+        bound = pigeonInstance.bindToLifecycle(
+            lifecycleOwner, sel, useCases.toArray(new UseCase[0]));
+        HdrExtension.onBound(useCases);
+      } catch (RuntimeException e) {
+        if (sel == cameraSelector) throw e;
+        final List<UseCase> all = HdrExtension.fellBack(useCases);
+        pigeonInstance.unbindAll();
+        bound = pigeonInstance.bindToLifecycle(
+            lifecycleOwner, cameraSelector, all.toArray(new UseCase[0]));
+        HdrExtension.onBound(all);
+      }
       CameraXExtras.camera = bound; // AI Camera fork
       return bound;
     }
@@ -86,10 +100,12 @@ class ProcessCameraProviderProxyApi extends PigeonApiProcessCameraProvider {
   public void unbind(
       ProcessCameraProvider pigeonInstance, @NonNull List<? extends UseCase> useCases) {
     pigeonInstance.unbind(useCases.toArray(new UseCase[0]));
+    HdrExtension.onUnbind(useCases); // AI Camera fork
   }
 
   @Override
   public void unbindAll(ProcessCameraProvider pigeonInstance) {
     pigeonInstance.unbindAll();
+    HdrExtension.onUnbindAll(); // AI Camera fork
   }
 }

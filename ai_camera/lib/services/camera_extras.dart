@@ -55,6 +55,40 @@ class CameraExtras {
     }
   }
 
+  /// v11.71 Normal HDR Extension: wanted for the NEXT camera bind. Returns
+  /// the native state of the last bind decision.
+  static Future<String> setHdr(bool on) async {
+    try {
+      return await _ch.invokeMethod<String>('setHdr', {'on': on}) ?? '';
+    } catch (e) {
+      return 'failed';
+    }
+  }
+
+  /// Loads the CameraX ExtensionsManager (once). False on failure / timeout.
+  static Future<bool> prepareHdr({
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    try {
+      return await _ch
+              .invokeMethod<bool>('prepareHdr')
+              .timeout(timeout, onTimeout: () => false) ??
+          false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// off | not_ready | video | unsupported | no_analysis | active |
+  /// bind_failed | error | init_failed ('' when unknown).
+  static Future<String> hdrState() async {
+    try {
+      return await _ch.invokeMethod<String>('hdrState') ?? '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   static Future<void> clearManual() async {
     try {
       await _ch.invokeMethod<void>('clearManual');

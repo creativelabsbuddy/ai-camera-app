@@ -61,3 +61,10 @@ const bool kResultRecovery = true;
 /// Portrait, Macro, filters and colour looks are unchanged. False → the
 /// v11.68 restore prompt everywhere. Server: env FLARE_COLOR_BOOST.
 const bool kFlareColorBoost = true;
+
+/// Normal-mode HDR through the CameraX HDR Extension (vendored plugin fork,
+/// HdrExtension.java). Only Normal + Photo (not Pro/AI, Night, Portrait,
+/// Macro, Pose, video); only where the phone's vendor HDR extension exists
+/// AND the live analysis stream still works in HDR; any bind failure falls
+/// back to the plain camera. False → never requested (the v11.70 path).
+const bool kNormalHdrExtension = true;

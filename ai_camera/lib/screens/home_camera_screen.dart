@@ -67,6 +67,7 @@ import '../services/optical_profile.dart';
 import '../services/pose_catalog.dart';
 import '../services/scene_suggest.dart';
 import '../services/night_pipeline.dart';
+import '../services/hdr_extension.dart';
 import '../services/zoom_ladder.dart';
 import '../services/image_register.dart' show GreyImage, Similarity;
 import '../services/tracked_source.dart';
@@ -1158,11 +1159,26 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
       imageFormatGroup: ImageFormatGroup.nv21,
     );
 
+    // v11.71 Normal HDR Extension: decided at this bind (native fork falls
+    // back to the plain camera when unsupported / no analysis / bind fails).
+    final hdrWant = _hdrWanted && !_hdrRefused.contains(description.name);
+    if (kNormalHdrExtension) {
+      if (hdrWant) await CameraExtras.prepareHdr();
+      await CameraExtras.setHdr(hdrWant);
+      _hdrApplied = _hdrWanted;
+    }
     try {
       await controller.initialize();
     } catch (e) {
       await controller.dispose();
       rethrow;
+    }
+    if (kNormalHdrExtension) {
+      _hdrState = await CameraExtras.hdrState();
+      if (kHdrNeverStates.contains(_hdrState)) {
+        _hdrRefused.add(description.name);
+      }
+      debugPrint('Normal HDR extension: $_hdrState (wanted $hdrWant)');
     }
     // v11.42: OIS + preview EIS where the camera offers them.
     unawaited(
@@ -2699,6 +2715,63 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
 
   /// Native bokeh session ⇄ Flutter camera, macro zoom, after any change of
   /// mode / tab / lens.
+  // ---- v11.71 Normal HDR Extension -----------------------------------------
+  bool _hdrApplied = false;
+  String _hdrState = 'off';
+  final Set<String> _hdrRefused = {};
+
+  bool get _hdrWanted => normalHdrWanted(
+    mode: _mode,
+    shoot: _shootMode,
+    night: _night,
+  );
+
+  /// Mode / shoot mode changed: HDR on ↔ off needs a camera re-open (the
+  /// extension is chosen at bind time). Skipped while busy (applied at the
+  /// next open) and for a camera that refused HDR.
+  Future<void> _syncHdr() async {
+    if (!kNormalHdrExtension) return;
+    final desc = _description;
+    final c = _controller;
+    final want = _hdrWanted;
+    if (desc == null ||
+        !hdrReopenNeeded(
+          want: want,
+          applied: _hdrApplied,
+          state: _hdrState,
+          cameraRefused: _hdrRefused.contains(desc.name),
+        )) {
+      if (!want && _hdrApplied) {
+        _hdrApplied = false;
+        await CameraExtras.setHdr(false);
+      }
+      return;
+    }
+    if (c == null ||
+        !c.value.isInitialized ||
+        _bokeh != null ||
+        _bokehBusy ||
+        _processingCapture ||
+        _setupLocked) {
+      return;
+    }
+    final zoomSel = _zoom;
+    setState(() {
+      _controller = null;
+      _initializing = true;
+    });
+    await _focus.attach(null);
+    await _vision.attach(null);
+    await c.dispose();
+    try {
+      await _openController(desc);
+      if (zoomSel != 1.0) await _setZoom(zoomSel);
+    } catch (e) {
+      debugPrint('Camera reopen for HDR failed: $e');
+      if (mounted) unawaited(_setupCamera());
+    }
+  }
+
   Future<void> _syncModeHardware() async {
     if (!_zoomModeActive && (_brightApplied || _zoom > _userZoomMax + 0.01)) {
       unawaited(_leaveZoomMode());
@@ -2723,6 +2796,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
       setState(_resetMacroFlow);
       await _animateZoom(1.0);
     }
+    await _syncHdr(); // v11.71
   }
 
   // ---- Night ------------------------------------------------------------------

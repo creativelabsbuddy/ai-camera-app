@@ -33,7 +33,8 @@ public final class CameraAndroidCameraxPlugin implements FlutterPlugin, Activity
             binding.getApplicationContext(),
             binding.getTextureRegistry());
     proxyApiRegistrar.setUp();
-    CameraXExtras.setUp(binding.getBinaryMessenger()); // AI Camera fork
+    CameraXExtras.setUp(
+        binding.getBinaryMessenger(), binding.getApplicationContext()); // AI Camera fork
   }
 
   @Override

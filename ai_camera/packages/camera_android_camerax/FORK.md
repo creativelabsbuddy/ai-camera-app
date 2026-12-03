@@ -20,3 +20,13 @@ Vendored copy used via `dependency_overrides` (path). Minimal changes:
    where offered; re-applied after `clearManual`). ImageAnalysis uses a
    ~640x480 4:3 selector (`AndroidCameraCameraX.analysisMaxWidth/Height`);
    preview and ImageCapture keep the preset.
+
+5. v11.71: Normal-mode HDR via the CameraX HDR Extension
+   (`androidx.camera:camera-extensions`, `HdrExtension.java`). Extras
+   channel: `setHdr(on)` (applies at the next bind), `prepareHdr` (loads the
+   ExtensionsManager), `hdrState`. `bindToLifecycle` uses the HDR-enabled
+   selector only when wanted, the extension is available for that camera,
+   ImageAnalysis is supported in HDR and no VideoCapture is bound; the
+   decision is kept per session (until `unbindAll`). Any bind failure →
+   unbindAll + rebind every tracked use case with the plain selector.
+   App flag: `kNormalHdrExtension` (lib/config/features_v1171.dart).

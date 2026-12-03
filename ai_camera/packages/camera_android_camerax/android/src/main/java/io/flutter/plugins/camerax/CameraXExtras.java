@@ -64,6 +64,10 @@ final class CameraXExtras {
   private CameraXExtras() {}
 
   static void setUp(BinaryMessenger messenger) {
+    setUp(messenger, null);
+  }
+
+  static void setUp(BinaryMessenger messenger, android.content.Context appContext) {
     new MethodChannel(messenger, "ai_camera/camerax_extras")
         .setMethodCallHandler(
             (call, result) -> {
@@ -82,6 +86,22 @@ final class CameraXExtras {
                   case "setStabilization":
                     Boolean on = call.argument("on");
                     result.success(setStabilization(on != null && on));
+                    break;
+                  case "setHdr": // v11.71: applies at the next camera bind
+                    Boolean hdr = call.argument("on");
+                    HdrExtension.wanted = hdr != null && hdr;
+                    result.success(HdrExtension.state);
+                    break;
+                  case "prepareHdr":
+                    if (appContext == null) {
+                      result.success(false);
+                    } else {
+                      HdrExtension.prepare(
+                          appContext, () -> result.success(HdrExtension.manager != null));
+                    }
+                    break;
+                  case "hdrState":
+                    result.success(HdrExtension.state);
                     break;
                   case "clearManual":
                     clearManual();
