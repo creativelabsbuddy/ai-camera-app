@@ -134,6 +134,20 @@ def enhance_model_for(mode: str, zoom_job: bool, photo_look: Optional[str],
             and (photo_look or "").strip().lower() == "natural"):
         return SUNBURST_MODEL
     return MODEL
+# v11.71 HD (Flare) Pro Photo → the approved boosted-colour prompt. Undo:
+# env FLARE_COLOR_BOOST=0 → the v11.68 restore prompt everywhere.
+FLARE_COLOR_BOOST = os.environ.get("FLARE_COLOR_BOOST", "1").strip() not in ("0", "false", "no")
+
+
+def flare_boost_on(model: str, mode: str, zoom_job: bool, has_filter: bool,
+                   has_color: bool) -> bool:
+    """Boosted colours ONLY for a plain Flare Pro Photo enhance: not
+    Sunburst (Natural look / Zoom mode stay natural), not Night, Portrait,
+    Macro, zoom jobs, AI filters or colour looks."""
+    return (FLARE_COLOR_BOOST and model == MODEL and mode == "photo"
+            and not zoom_job and not has_filter and not has_color)
+
+
 # v11.58 style models (per style, admin "Model" select; fallback = Custom/Flare).
 KLEIN_MODEL = os.environ.get("KLEIN_MODEL", "black-forest-labs/flux-3-image-klein")
 RUNWARE_URL = "https://api.runware.ai/v1"
@@ -1245,6 +1259,8 @@ async def _enhance_v1_body(
                 style_prompt=filt, mode_prompt=mode_text, color_prompt=color_text,
                 context_boxed=context_boxed, portrait_prompt=portrait_text,
                 night=is_night, single_tier=L.SINGLE_TIER,
+                color_boost=flare_boost_on(enh_model, mode, bool(zsrc or ladder or zoom_only),
+                                           filt is not None, bool(color_text)),
             )
             return build_payload(prompt, quality, aspect, data_url(main_jpg), ctx_url, model=enh_model)
 

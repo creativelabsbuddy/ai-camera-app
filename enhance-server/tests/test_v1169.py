@@ -4,6 +4,7 @@ import os
 import re
 
 import main
+import prompts as P
 from test_server import APP
 from test_v11 import enc, env, scene, enhance  # noqa: F401
 
@@ -76,7 +77,10 @@ def test_pro_photo_natural_and_studio(env):  # noqa: F811
     r = enhance(c, img, dev="dev_v1169p", photo_look="studio")
     assert r.status_code == 200, r.text
     assert up.calls[-1]["model"] == FLARE
-    assert up.calls[-1]["prompt"] == natural_prompt  # same prompt logic
+    assert natural_prompt.startswith(P.UNIVERSAL_ENHANCE_PROMPT)  # Sunburst unchanged
+    # v11.71: Flare (Studio) gets the boosted-colour base, otherwise the same.
+    assert up.calls[-1]["prompt"] == natural_prompt.replace(
+        P.UNIVERSAL_ENHANCE_PROMPT, P.FLARE_BOOST_PROMPT, 1)
     assert r.headers["X-Credits-Charged"] == charged_n  # same credits
 
     r = enhance(c, img, dev="dev_v1169p")  # older app → Flare

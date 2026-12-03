@@ -55,3 +55,9 @@ const bool kNoCustomTierChips = true;
 /// only when it arrives) instead of running the AI again. Cancel tells the
 /// server to drop it (no charge). False → v11.70 behaviour.
 const bool kResultRecovery = true;
+
+/// HD (Flare) Pro Photo uses the approved boosted-colour prompt
+/// (kFlareBoostPrompt). Sunburst (Natural look, Zoom mode), Night,
+/// Portrait, Macro, filters and colour looks are unchanged. False → the
+/// v11.68 restore prompt everywhere. Server: env FLARE_COLOR_BOOST.
+const bool kFlareColorBoost = true;

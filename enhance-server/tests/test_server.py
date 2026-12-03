@@ -134,7 +134,8 @@ def test_two_images_sent_with_context_sentence(env):
     p = up.calls[-1]
     assert len(p["input_references"]) == 2
     assert P.CONTEXT_IMAGE_SENTENCE in p["prompt"]
-    assert p["prompt"].startswith(P.LOCKED_ENHANCE_PROMPT)
+    # v11.71: a plain Flare photo uses the boosted-colour base.
+    assert p["prompt"].startswith(P.FLARE_BOOST_PROMPT)
     assert "carefully recover" not in p["prompt"]  # v11.58: one universal prompt
     assert (p["quality"], p["resolution"]) == ("low", "1K")
 

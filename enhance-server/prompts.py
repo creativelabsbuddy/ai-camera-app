@@ -28,6 +28,15 @@ PORTRAIT_ENHANCE_PROMPT = (
     'Clean up and sharpen this image, with a natural tone. Keep every face exactly the same person: same face shape, eyes, nose, lips, skin tone and expression. Blur only the background with a natural bokeh, and keep the subject sharp. Do not change, add or remove anything else.'
 )
 LOCKED_ENHANCE_PROMPT = UNIVERSAL_ENHANCE_PROMPT  # legacy name
+# v11.71 approved boosted-colour restore prompt (tested on Flare, parrot
+# photo, 2026-12-03). Used INSTEAD of UNIVERSAL_ENHANCE_PROMPT only on the
+# Flare Pro Photo path (main.flare_boost_on); Sunburst / Night / Portrait /
+# Macro / zoom / filters / colour looks keep their prompts. The detail line
+# ("Target a very detailed Ultra HD result…") is appended as before by the
+# single tier. Mirrors kFlareBoostPrompt.
+FLARE_BOOST_PROMPT = (
+    "Restore this photo: remove blur, noise, pixelation and compression artifacts, and recover natural fine detail with realistic textures. Keep the exact same scene, framing, people, objects and identity; do not add, remove or redesign anything, and do not invent facial details. Boost the colours: make them richer, more vibrant and post-ready, with pleasing contrast. Where details are irrecoverable, preserve natural softness rather than inventing information."
+)
 
 CONTEXT_IMAGE_SENTENCE = (
     "Use the second image only to understand the scene; enhance and upscale "
@@ -808,6 +817,7 @@ def build_prompt(
     context_boxed: bool = False,
     portrait_prompt: Optional[str] = None,
     single_tier: bool = False,
+    color_boost: bool = False,
 ) -> str:
     """v11.70: ``single_tier`` → the one HD tier carries SINGLE_TIER_SENTENCE.
     v11.68: Pro AI enhance restore prompt (or the Portrait bokeh variant
@@ -816,7 +826,8 @@ def build_prompt(
     look, user request. ``zoom`` / ``optical_limit`` no longer change the
     text. ``night`` appends NO_INVENT_LINE after the base / mode sentence."""
     pp = (portrait_prompt or "").strip()
-    parts = [pp or UNIVERSAL_ENHANCE_PROMPT]
+    # v11.71: ``color_boost`` (Flare Pro Photo only) → the boosted-colour base.
+    parts = [pp or (FLARE_BOOST_PROMPT if color_boost else UNIVERSAL_ENHANCE_PROMPT)]
     mp = (mode_prompt or "").strip()
     if mp:
         parts.append(mp)

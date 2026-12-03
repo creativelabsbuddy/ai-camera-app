@@ -19,6 +19,8 @@ import 'package:ai_camera/services/burst_shot.dart';
 import 'package:ai_camera/services/enhance_service.dart';
 import 'package:ai_camera/services/macro.dart' show kMacroComingSoon;
 import 'package:ai_camera/services/openrouter_client.dart';
+import 'package:ai_camera/services/prompt_builder.dart'
+    show kFlareBoostPrompt, kUniversalEnhancePrompt;
 import 'package:ai_camera/services/server_api_client.dart';
 import 'package:ai_camera/services/tone.dart';
 import 'package:ai_camera/widgets/tone_bar.dart';
@@ -124,7 +126,16 @@ void main() {
     test('same prompt for Natural and Studio', () {
       final a = EnhanceJob(image: f, photoLook: PhotoLook.natural);
       final b = EnhanceJob(image: f, photoLook: PhotoLook.studio);
-      expect(a.prompt(hasContext: false), b.prompt(hasContext: false));
+      // v11.71: Studio (Flare) = the boosted-colour base, Natural
+      // (Sunburst) unchanged; otherwise the same prompt.
+      expect(
+        a.prompt(hasContext: false).replaceFirst(
+          kUniversalEnhancePrompt,
+          kFlareBoostPrompt,
+        ),
+        b.prompt(hasContext: false),
+      );
+      expect(a.prompt(hasContext: false), startsWith(kUniversalEnhancePrompt));
     });
 
     test('payload: same params, model swapped', () {

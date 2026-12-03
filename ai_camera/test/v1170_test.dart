@@ -126,9 +126,10 @@ void main() {
         '$kUniversalEnhancePrompt $kSingleTierSentence',
       );
       final job = EnhanceJob(image: File('x.jpg'), tier: QualityTier.hd);
+      // v11.71: a plain Flare photo job uses the boosted-colour base.
       expect(
         job.prompt(hasContext: false),
-        '$kUniversalEnhancePrompt $kSingleTierSentence',
+        '$kFlareBoostPrompt $kSingleTierSentence',
       );
       final py = File('../enhance-server/prompts.py').readAsStringSync();
       expect(py, contains(kSingleTierSentence));

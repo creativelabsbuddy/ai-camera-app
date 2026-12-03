@@ -358,8 +358,20 @@ class EnhanceJob {
       colorPrompt: colorPrompt,
       contextBoxed: contextBoxed,
       portrait: aiMode == 'portrait',
+      colorBoost: colorBoost,
     );
   }
+
+  /// v11.71: boosted colours ONLY for a plain Flare Pro Photo enhance (not
+  /// Sunburst, Night, Portrait, Macro, zoom, AI filters or colour looks).
+  /// Mirrors main.flare_boost_on on the server.
+  bool get colorBoost =>
+      kFlareColorBoost &&
+      model == AiConfig.model &&
+      aiMode == 'photo' &&
+      !isZoomJob &&
+      aiFilter == null &&
+      colorFilterId == null;
 }
 
 /// v11.42: the framing check runs only when reference photos were actually

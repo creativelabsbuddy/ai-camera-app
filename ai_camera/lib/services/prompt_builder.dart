@@ -30,6 +30,13 @@ const String kPortraitEnhancePrompt =
 /// Legacy name: the base of every enhance (now the universal prompt).
 const String kLockedEnhancePrompt = kUniversalEnhancePrompt;
 
+/// v11.71 approved boosted-colour restore prompt, used INSTEAD of
+/// [kUniversalEnhancePrompt] only on the Flare Pro Photo path
+/// (EnhanceJob.colorBoost). Mirrored in enhance-server/prompts.py
+/// (FLARE_BOOST_PROMPT).
+const String kFlareBoostPrompt =
+    'Restore this photo: remove blur, noise, pixelation and compression artifacts, and recover natural fine detail with realistic textures. Keep the exact same scene, framing, people, objects and identity; do not add, remove or redesign anything, and do not invent facial details. Boost the colours: make them richer, more vibrant and post-ready, with pleasing contrast. Where details are irrecoverable, preserve natural softness rather than inventing information.';
+
 const String kContextBoxedSentence =
     'The second image is a sharp, lower-zoom photo of the same '
     'scene taken just before; the red box marks exactly where the '
@@ -172,12 +179,18 @@ String buildEnhancePrompt({
   String? colorPrompt,
   bool contextBoxed = false,
   bool portrait = false,
+  bool colorBoost = false,
 }) {
   // v11.68: Pro AI enhance uses the restore prompt; Portrait keeps its
   // bokeh variant. Night keeps this same enhance base and appends
   // [kNoInventLine]. [zoom] / [opticalLimit] no longer change the text.
   // A [modePrompt] (Macro levels) is still appended.
-  final parts = <String>[portrait ? kPortraitEnhancePrompt : kUniversalEnhancePrompt];
+  // v11.71: [colorBoost] (Flare Pro Photo only) → the boosted-colour base.
+  final parts = <String>[
+    portrait
+        ? kPortraitEnhancePrompt
+        : (colorBoost ? kFlareBoostPrompt : kUniversalEnhancePrompt),
+  ];
   final mp = modePrompt?.trim() ?? '';
   if (mp.isNotEmpty) parts.add(mp);
   if (night) parts.add(kNoInventLine);
