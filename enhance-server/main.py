@@ -1266,6 +1266,7 @@ async def _enhance_v1_body(
 
         with_ctx = (ctx_jpg is not None or bool(step_jpgs) or bool(step_jpgs_ladder)
                     or framing_jpg is not None)
+        _recovery_mark_started(recovery_key)  # v11.71: a cancelled id stops here (free)
         try:
             status, body = await call_openrouter(payload(with_ctx))
             if with_ctx and status != 200 and is_multi_image_rejection(status):
@@ -1367,7 +1368,12 @@ async def _enhance_v1_body(
         # The phone gave up (Cancel / its own timeout / network drop) → not
         # charged now. v11.71: with a request_id (and no Cancel) the result
         # is kept for recovery and charged only when the app fetches it.
-        if request is not None and await request.is_disconnected():
+        # v11.71: a Cancel that came in after the provider call started does
+        # not make the result free — fall through to the charge below.
+        cancel_charge = _recovery_cancel_charges(recovery_key)
+        if cancel_charge:
+            log.info("cancel arrived after the provider call started — charging (%s)", dev)
+        if request is not None and not cancel_charge and await request.is_disconnected():
             if _recovery_stash(recovery_key, out, media, base_headers, charge_spec, note):
                 log.info("client disconnected — result kept for recovery, charged only "
                          "if fetched (%s)", dev)
@@ -1394,12 +1400,21 @@ async def _enhance_v1_body(
 # on). The app sends a request_id with each enhance. If the phone drops off
 # before the result arrives, the finished image is kept (in memory, ~30 min)
 # and charged ONLY when the app fetches it; Cancel (POST /v1/enhance/cancel)
-# drops it with no charge. A result whose response was already charged but
+# before the provider call started drops it with no charge (after → charged,
+# see CANCEL_CHARGES). A result whose response was already charged but
 # never arrived can be fetched again for free. Failed / refused / rejected
 # calls are never kept or charged (refund policy: failure or safety block →
 # no credit; a delivered bad-quality result → no refund).
 # --------------------------------------------------------------------------
 RESULT_RECOVERY = _flag("RESULT_RECOVERY", "1")
+# v11.71 cancel policy (Ankush): nothing is free once our provider cost is
+# incurred. A Cancel that reaches the server AFTER the provider call started
+# (or after the result exists) still charges the user when the result is
+# produced / kept; a Cancel before the call starts (the app's 3 s start
+# window never even sends, and a late "cancelled" id is refused before the
+# provider) is free. Failed / refused / rejected results stay free.
+# 0 → the earlier behaviour (cancel = dropped, never charged).
+CANCEL_CHARGES = _flag("CANCEL_CHARGES", "1")
 RECOVERY_TTL_S = float(os.environ.get("RECOVERY_TTL_S", "1800"))
 RECOVERY_MAX = int(os.environ.get("RECOVERY_MAX", "40"))
 _RECOVERY_RID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -1437,6 +1452,25 @@ def _recovery_start(device_id: str, request_id: Optional[str]) -> Optional[str]:
 def _recovery_drop_pending(key: Optional[str]) -> None:
     if key and (_recovery.get(key) or {}).get("state") == "pending":
         _recovery.pop(key, None)
+
+
+def _recovery_mark_started(key: Optional[str]) -> None:
+    """Called right before the provider call. A Cancel that already reached
+    us (state 'cancelled') stops here: nothing was spent yet → free."""
+    if not key:
+        return
+    e = _recovery.get(key)
+    if e is not None and e["state"] == "cancelled":
+        raise ai_failure(499, "cancelled", "cancelled before the AI started")
+    if e is not None and e["state"] == "pending":
+        e["started"] = True
+
+
+def _recovery_cancel_charges(key: Optional[str]) -> bool:
+    """True when a Cancel arrived while the provider call was running."""
+    e = _recovery.get(key) if key else None
+    return bool(CANCEL_CHARGES and e is not None and e["state"] == "pending"
+                and e.get("cancel_requested"))
 
 
 def _recovery_stash(key, out, media, headers, spec, note) -> bool:
@@ -1503,7 +1537,9 @@ async def enhance_result(request_id: str, device_id: str):
 
 @app.post("/v1/enhance/cancel")
 async def enhance_cancel(device_id: str = Form(...), request_id: str = Form(...)):
-    """v11.71 the app's Cancel: a running enhance is dropped with no charge."""
+    """v11.71 the app's Cancel. Before the provider call started → dropped,
+    free. Once it started (or the result is kept) → the user is still
+    charged when the result is produced / kept (CANCEL_CHARGES)."""
     dev = _check_device(device_id)
     key = _recovery_key(dev, request_id)
     if key is None:
@@ -1511,6 +1547,16 @@ async def enhance_cancel(device_id: str = Form(...), request_id: str = Form(...)
     e = _recovery.get(key)
     if e is not None and e["state"] == "charged":
         return {"ok": False, "charged": True}
+    if CANCEL_CHARGES and e is not None:
+        if e["state"] == "pending" and e.get("started"):
+            e["cancel_requested"] = True  # charged when the result is produced
+            return {"ok": True, "charged": "when_produced"}
+        if e["state"] == "ready":
+            try:  # the provider already ran → charge now (once), keep it
+                await _recovery_serve(dev, key)
+            except HTTPException:
+                pass  # can't pay → result dropped by _recovery_serve
+            return {"ok": True, "charged": True}
     _recovery[key] = {"state": "cancelled", "t": time.monotonic()}
     return {"ok": True}
 

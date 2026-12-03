@@ -59,12 +59,7 @@ def test_cancel_drops_result_no_charge(env, monkeypatch):  # noqa: F811
     r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_cancel01")
     assert r.status_code == 499
     assert up.calls == []  # cancelled before the AI ran
-    _gone(monkeypatch)
-    r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_cancel02")
-    assert r.status_code == 499
-    c.post("/v1/enhance/cancel", data={"device_id": dev, "request_id": "req_cancel02"})
-    assert c.get("/v1/enhance/result/req_cancel02", params={"device_id": dev}).status_code == 404
-    assert _acct(c, dev)["free_daily"] == 2
+    assert _acct(c, dev)["free_daily"] == 2  # cancelled before the provider: free
 
 
 def test_delivered_result_refetch_free(env):  # noqa: F811
@@ -122,3 +117,90 @@ def test_pending_poll_202():
     dev = "dev_rec_7"
     main._recovery[f"{dev}:req_pend0001"] = {"state": "pending", "t": main.time.monotonic()}
     assert c.get("/v1/enhance/result/req_pend0001", params={"device_id": dev}).status_code == 202
+
+
+# -- v11.71 cancel policy: nothing free once provider cost is incurred ------
+def _cancel(c, dev, rid):
+    return c.post("/v1/enhance/cancel", data={"device_id": dev, "request_id": rid}).json()
+
+
+def test_cancel_flag_default_on():
+    assert main.CANCEL_CHARGES is True
+
+
+def test_cancel_before_provider_is_free_and_provider_never_called(env):  # noqa: F811
+    c, _, _, up = env
+    dev = "dev_cc_1"
+    assert _cancel(c, dev, "req_early001")["ok"]
+    r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_early001")
+    assert r.status_code == 499
+    assert up.calls == []  # the provider was never called
+    assert _acct(c, dev)["free_daily"] == 2
+
+
+def test_cancel_during_provider_call_still_charges(env, monkeypatch):  # noqa: F811
+    c, _, _, up = env
+    dev = "dev_cc_2"
+    up.reply = enc(scene(600, 800), "PNG")
+    inner = main.call_openrouter
+
+    async def cancel_mid_call(payload):
+        out = await inner(payload)  # provider cost incurred ...
+        res = await main.enhance_cancel(device_id=dev, request_id="req_mid00001")
+        assert res["ok"] and res["charged"] == "when_produced"  # ... then Cancel arrives
+        return out
+
+    monkeypatch.setattr(main, "call_openrouter", cancel_mid_call)
+    _gone(monkeypatch)  # the app closed its socket on Cancel
+    r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_mid00001")
+    assert len(up.calls) == 1
+    assert _acct(c, dev)["free_daily"] == 1  # charged once
+    # the kept result is already paid: fetching it is free
+    _gone(monkeypatch, False)
+    g = c.get("/v1/enhance/result/req_mid00001", params={"device_id": dev})
+    assert g.status_code == 200 and g.content[:4] == b"\x89PNG"
+    assert _acct(c, dev)["free_daily"] == 1
+    assert r.status_code in (200, 499)
+
+
+def test_cancel_after_result_kept_charges_once(env, monkeypatch):  # noqa: F811
+    c, _, _, up = env
+    dev = "dev_cc_3"
+    up.reply = enc(scene(600, 800), "PNG")
+    _gone(monkeypatch)
+    assert enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_kept0001").status_code == 499
+    assert _acct(c, dev)["free_daily"] == 2  # kept, not charged yet
+    res = _cancel(c, dev, "req_kept0001")
+    assert res == {"ok": True, "charged": True}
+    assert _acct(c, dev)["free_daily"] == 1
+    _cancel(c, dev, "req_kept0001")  # again: no second charge
+    assert _acct(c, dev)["free_daily"] == 1
+
+
+def test_cancel_with_failed_provider_stays_free(env, monkeypatch):  # noqa: F811
+    c, _, _, up = env
+    dev = "dev_cc_4"
+    up.mode = "fail"
+    inner = main.call_openrouter
+
+    async def cancel_mid_call(payload):
+        out = await inner(payload)
+        await main.enhance_cancel(device_id=dev, request_id="req_fail0001")
+        return out
+
+    monkeypatch.setattr(main, "call_openrouter", cancel_mid_call)
+    r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_fail0001")
+    assert r.status_code >= 500
+    assert _acct(c, dev)["free_daily"] == 2  # failed call: free
+
+
+def test_cancel_flag_off_old_behaviour(env, monkeypatch):  # noqa: F811
+    c, _, _, up = env
+    dev = "dev_cc_5"
+    up.reply = enc(scene(600, 800), "PNG")
+    monkeypatch.setattr(main, "CANCEL_CHARGES", False)
+    _gone(monkeypatch)
+    enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_off00001")
+    _cancel(c, dev, "req_off00001")
+    assert c.get("/v1/enhance/result/req_off00001", params={"device_id": dev}).status_code == 404
+    assert _acct(c, dev)["free_daily"] == 2
