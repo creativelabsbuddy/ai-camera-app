@@ -1731,6 +1731,32 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     });
   }
 
+  /// Zoom mode chip (+ Bright spot while Zoom mode is on). v11.71: shown in
+  /// the top bar ([kZoomChipsInTopBar]) or over the viewfinder (v11.70).
+  Widget _zoomChipsRow() => Row(
+    key: const ValueKey('zoom_chips_row'),
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _ZoomModeChip(
+        key: const ValueKey('zoom_mode_chip'),
+        label: kZoomModeLabel,
+        active: _zoomModeActive,
+        onTap: () => unawaited(_toggleZoomMode()),
+      ),
+      // v11.66: manual bright-spot exposure (off by default; replaces the
+      // automatic latch).
+      if (_zoomModeActive) ...[
+        const SizedBox(width: 8),
+        _ZoomModeChip(
+          key: const ValueKey('bright_spot_chip'),
+          label: kBrightSpotLabel,
+          active: _brightApplied,
+          onTap: () => unawaited(_toggleBrightSpot()),
+        ),
+      ],
+    ],
+  );
+
   bool get _showZoomModeChip =>
       _cameraReady &&
       !_initializing &&
@@ -4628,6 +4654,17 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
                         ? _cycleFlash
                         : null,
                   ),
+                  // v11.71: Zoom mode + Bright spot in the top bar.
+                  if (kZoomChipsInTopBar && _showZoomModeChip) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _zoomChipsRow(),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   const LiveCreditsPill(),
                   // v11.70: one enhance tier → no HD / FHD / UHD chip.
@@ -5508,31 +5545,10 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_showZoomModeChip)
+                      if (_showZoomModeChip && !kZoomChipsInTopBar)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _ZoomModeChip(
-                                key: const ValueKey('zoom_mode_chip'),
-                                label: kZoomModeLabel,
-                                active: _zoomModeActive,
-                                onTap: () => unawaited(_toggleZoomMode()),
-                              ),
-                              // v11.66: manual bright-spot exposure (off by
-                              // default; replaces the automatic latch).
-                              if (_zoomModeActive) ...[
-                                const SizedBox(width: 8),
-                                _ZoomModeChip(
-                                  key: const ValueKey('bright_spot_chip'),
-                                  label: kBrightSpotLabel,
-                                  active: _brightApplied,
-                                  onTap: () => unawaited(_toggleBrightSpot()),
-                                ),
-                              ],
-                            ],
-                          ),
+                          child: _zoomChipsRow(),
                         ),
                       // v11.63: "Beyond clear range, AI-enhanced" is a
                       // label only (capture is never blocked). The old

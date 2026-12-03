@@ -38,3 +38,7 @@ const bool kAdjustNone = true;
 /// face sliders back to zero (tapped blemish spots kept). False → the
 /// v11.70 one-shot button.
 const bool kAutoRetouchToggle = true;
+
+/// Zoom mode + Bright spot chips sit in the TOP BAR (next to Flash, where
+/// there is empty space) instead of over the viewfinder. False → v11.70.
+const bool kZoomChipsInTopBar = true;

@@ -255,6 +255,19 @@ void main() {
       expect(src, contains('rt.withAuto(on)'));
     });
   });
+
+  group('item 7 zoom chips in the top bar', () {
+    test('Zoom mode + Bright spot live in the top bar row', () {
+      expect(kZoomChipsInTopBar, isTrue);
+      final h = File('lib/screens/home_camera_screen.dart').readAsStringSync();
+      final top = h.indexOf('TopFlashButton(');
+      final topEnd = h.indexOf('const LiveCreditsPill(),', top);
+      final chips = h.indexOf('if (kZoomChipsInTopBar && _showZoomModeChip)');
+      expect(chips, greaterThan(top));
+      expect(chips, lessThan(topEnd));
+      expect(h, contains('if (_showZoomModeChip && !kZoomChipsInTopBar)'));
+    });
+  });
 }
 
 class _FakeEnhance extends EnhanceService {
