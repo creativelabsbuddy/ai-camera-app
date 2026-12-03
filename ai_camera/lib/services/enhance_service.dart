@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -7,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../config/ai_config.dart';
 import '../config/features_v1169.dart';
 import '../config/features_v1170.dart';
+import '../config/features_v1171.dart';
 import '../models/photo_look.dart';
 import '../models/quality_tier.dart';
 import '../models/style_preset.dart';
@@ -381,7 +384,11 @@ class EnhanceResult {
     this.rejectedFile,
     this.localCharge,
     this.timings,
+    this.recovered = false,
   });
+
+  /// v11.71: delivered after a network drop (the server kept it).
+  final bool recovered;
 
   /// v11.66 test builds: per-step durations for the debug timing line.
   final StepTimings? timings;
@@ -478,12 +485,36 @@ class EnhanceService {
     }
     if (url.isNotEmpty) {
       // Server path: the server runs both night guards itself.
+      // v11.71: a request id lets the server keep the result if the phone
+      // drops off; Retry of the same photo re-uses it (no second AI run).
+      final jobKey = _recoveryKey(job);
+      final requestId = kResultRecovery
+          ? (_keptIds.remove(jobKey) ?? newRequestId())
+          : null;
+      var live = true;
+      String? dev;
+      if (requestId != null) {
+        cancel?.onCancel(() {
+          final d = dev;
+          if (live && d != null) {
+            unawaited(
+              _server.cancelEnhance(
+                baseUrl: url,
+                deviceId: d,
+                requestId: requestId,
+              ),
+            );
+          }
+        });
+      }
       try {
         final serverSw = Stopwatch()..start();
+        dev = await _account.deviceId();
         final r = await runAiCall(
           (tok) async => _server.enhance(
+            requestId: requestId,
             baseUrl: url,
-            deviceId: await _account.deviceId(),
+            deviceId: dev!,
             image: job.primaryImage,
             // v11.26: Macro sends no wide context photo.
             context: job.aiMode == 'macro' || job.isZoomJob
@@ -520,19 +551,11 @@ class EnhanceService {
           ),
           parent: cancel,
         );
+        live = false;
         final serverMs = serverSw.elapsedMilliseconds;
-        final file = await _writeBytes(r.bytes, 'server');
-        await _account.onServerResult(r.account);
-        return EnhanceResult(
-          timings: StepTimings(netMs: _net.lastProbeMs, serverMs: serverMs),
-          file: file,
-          backend: EnhanceBackend.server,
-          creditsCharged: r.creditsCharged,
-          trialsUsed: r.trialsUsed,
-          contextUsed: r.contextUsed,
-          structure: r.structure,
-        );
+        return _serverResult(r, serverMs);
       } on ServerApiException catch (e) {
+        live = false;
         if (e.denyReason != null) {
           await _account.refresh();
           return EnhanceResult(denied: e.denyReason);
@@ -545,6 +568,32 @@ class EnhanceService {
         }
         return _fallback(job, e, cancel);
       } catch (e) {
+        live = false;
+        // v11.71: connection lost / timed out after the photo was sent →
+        // ask the server for the kept result (charged only on delivery).
+        final d = dev;
+        if (requestId != null &&
+            d != null &&
+            !(cancel?.isCancelled ?? false) &&
+            e is! AiCancelledException &&
+            (e is TimeoutException || isOfflineError(e))) {
+          try {
+            final kept = await _server.fetchKept(
+              baseUrl: url,
+              deviceId: d,
+              requestId: requestId,
+              wait: recoveryWait,
+              cancel: cancel,
+            );
+            if (kept != null) return _serverResult(kept, null);
+          } on ServerApiException catch (re) {
+            if (re.denyReason != null) {
+              await _account.refresh();
+              return EnhanceResult(denied: re.denyReason);
+            }
+          } catch (_) {}
+          if (!(cancel?.isCancelled ?? false)) _keptIds[jobKey] = requestId;
+        }
         return _fallback(job, e, cancel);
       }
     }
@@ -792,6 +841,42 @@ class EnhanceService {
     );
   }
 
+  /// v11.71: how long a dropped request polls for its kept result.
+  @visibleForTesting
+  Duration recoveryWait = const Duration(seconds: 30);
+
+  /// v11.71: request ids of photos whose result may still be kept by the
+  /// server (connection lost) → Retry re-uses the id.
+  final Map<String, String> _keptIds = {};
+
+  static String _recoveryKey(EnhanceJob job) => [
+    job.primaryImage.path,
+    job.tier.id,
+    job.aiMode,
+    job.isNight,
+    job.aiFilter?.id,
+    job.colorFilterId,
+    job.sentLook?.id,
+    job.zoom.toStringAsFixed(3),
+  ].join('|');
+
+  Future<EnhanceResult> _serverResult(ServerEnhanceResult r, int? ms) async {
+    final file = await _writeBytes(r.bytes, 'server');
+    await _account.onServerResult(r.account);
+    return EnhanceResult(
+      timings: ms == null
+          ? null
+          : StepTimings(netMs: _net.lastProbeMs, serverMs: ms),
+      file: file,
+      backend: EnhanceBackend.server,
+      creditsCharged: r.creditsCharged,
+      trialsUsed: r.trialsUsed,
+      contextUsed: r.contextUsed,
+      structure: r.structure,
+      recovered: r.recovered,
+    );
+  }
+
   EnhanceResult _offline() => const EnhanceResult(
     guard: AiFailureKind.network,
     aiError: kCheckInternet,
@@ -821,4 +906,12 @@ class EnhanceService {
     await out.writeAsBytes(bytes, flush: true);
     return out;
   }
+}
+
+/// v11.71: a random id for one enhance request (server result recovery).
+String newRequestId() {
+  const chars =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  final r = Random.secure();
+  return List.generate(24, (_) => chars[r.nextInt(chars.length)]).join();
 }

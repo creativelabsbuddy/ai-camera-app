@@ -120,7 +120,11 @@ class ServerEnhanceResult {
     required this.trialsUsed,
     this.account,
     this.structure,
+    this.recovered = false,
   });
+
+  /// v11.71: delivered by GET /v1/enhance/result after a network drop.
+  final bool recovered;
 
   final Uint8List bytes;
   final bool contextUsed;
@@ -263,6 +267,7 @@ class ServerApiClient {
     AiCancelToken? cancel,
     int? mainLong,
     int stepLong = kMacroContextLongSide,
+    String? requestId,
   }) async {
     final req = http.MultipartRequest(
       'POST',
@@ -329,12 +334,19 @@ class ServerApiClient {
       // v11.69 Pro Photo look: natural (Sunburst) | studio (Flare). An older
       // server ignores it (Flare). Zoom mode is chosen server-side.
       if (photoLook != null) 'photo_look': photoLook,
+      // v11.71: lets the server keep the result if the phone drops off.
+      if (requestId != null) 'request_id': requestId,
     });
     final resp = await _sendAi(req, aiTimeout, cancel);
     _throwIfNotOk(resp, 'Enhance');
+    return _enhanceResult(resp);
+  }
+
+  static ServerEnhanceResult _enhanceResult(http.Response resp) {
     final h = resp.headers;
     final acct = decodeAccountBlob(h['x-account']);
     return ServerEnhanceResult(
+      recovered: h['x-recovered'] == '1',
       bytes: resp.bodyBytes,
       contextUsed: h['x-context-used'] == '1',
       creditsCharged: int.tryParse(h['x-credits-charged'] ?? '') ?? 0,
@@ -346,6 +358,58 @@ class ServerApiClient {
       account: acct,
       structure: double.tryParse(h['x-structure'] ?? ''),
     );
+  }
+
+  /// v11.71: fetch a result the server kept after a network drop. Polls
+  /// while the server is still working (202) or the phone is still offline,
+  /// up to [wait]. Null when nothing was kept (404 → no credits used).
+  /// Charged by the server only when the photo is actually delivered.
+  Future<ServerEnhanceResult?> fetchKept({
+    required String baseUrl,
+    required String deviceId,
+    required String requestId,
+    Duration wait = const Duration(seconds: 30),
+    Duration every = const Duration(seconds: 3),
+    AiCancelToken? cancel,
+  }) async {
+    final uri = Uri.parse(
+      '${root(baseUrl)}/v1/enhance/result/${Uri.encodeComponent(requestId)}',
+    ).replace(queryParameters: {'device_id': deviceId});
+    final sw = Stopwatch()..start();
+    while (true) {
+      if (cancel?.isCancelled ?? false) return null;
+      try {
+        final r = await _http.get(uri).timeout(const Duration(seconds: 25));
+        if (r.statusCode == 200) return _enhanceResult(r);
+        if (r.statusCode == 404) return null;
+        if (r.statusCode != 202) _throwIfNotOk(r, 'Recover');
+      } on ServerApiException {
+        rethrow;
+      } catch (e) {
+        debugPrint('Recover poll failed: $e');
+      }
+      if (sw.elapsed + every > wait) return null;
+      await Future<void>.delayed(every);
+    }
+  }
+
+  /// v11.71 Cancel: tell the server to drop the running enhance (no charge).
+  /// Best effort — never throws.
+  Future<void> cancelEnhance({
+    required String baseUrl,
+    required String deviceId,
+    required String requestId,
+  }) async {
+    try {
+      await _http
+          .post(
+            Uri.parse('${root(baseUrl)}/v1/enhance/cancel'),
+            body: {'device_id': deviceId, 'request_id': requestId},
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (e) {
+      debugPrint('Cancel notice failed: $e');
+    }
   }
 
   /// v9 AI look: library style (by id — the server composes the hidden

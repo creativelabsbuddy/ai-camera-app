@@ -47,3 +47,11 @@ const bool kZoomChipsInTopBar = true;
 /// the one HD tier (Flare low, the existing HD credit), like Pro AI
 /// enhance since v11.70. False → the v11.70 HD / Full HD chips.
 const bool kNoCustomTierChips = true;
+
+/// Result recovery after a network drop (server path): each enhance sends a
+/// request_id. If the phone loses the connection (or times out) after the
+/// photo was sent, the app asks the server for the kept result; Retry
+/// re-uses the same id so a finished photo is delivered (charged once,
+/// only when it arrives) instead of running the AI again. Cancel tells the
+/// server to drop it (no charge). False → v11.70 behaviour.
+const bool kResultRecovery = true;

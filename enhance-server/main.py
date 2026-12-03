@@ -74,6 +74,8 @@ import io
 import logging
 import json
 import os
+import re
+import time
 from typing import Optional
 
 import httpx
@@ -952,6 +954,82 @@ async def enhance_v1(
     gate_visible: Optional[str] = Form(None),
     clear_ref: bool = Form(False),
     photo_look: Optional[str] = Form(None),
+    request_id: Optional[str] = Form(None),
+):
+    """v11.71: [request_id] (app uuid) → the result can be recovered after a
+    network drop (GET /v1/enhance/result/{request_id})."""
+    key = _recovery_start(device_id, request_id)
+    if key and _recovery.get(key, {}).get("state") in ("ready", "charged"):
+        # The app re-sent a photo whose result is already kept → send it
+        # (charged once) instead of running the AI again.
+        kept = await _recovery_serve(_check_device(device_id), key)
+        if kept is not None:
+            return kept
+    try:
+        return await _enhance_v1_body(
+            request=request,
+            device_id=device_id,
+            image=image,
+            context=context,
+            steps=steps,
+            quality=quality,
+            zoom=zoom,
+            optical_limit=optical_limit,
+            filter_id=filter_id,
+            night=night,
+            mode=mode,
+            color_filter=color_filter,
+            subject=subject,
+            macro_level=macro_level,
+            part=part,
+            subject_sure=subject_sure,
+            context_boxed=context_boxed,
+            zoom_ladder=zoom_ladder,
+            zoom_clean=zoom_clean,
+            zoom_source=zoom_source,
+            micro_steps=micro_steps,
+            simple_macro=simple_macro,
+            gate_object=gate_object,
+            gate_part=gate_part,
+            gate_visible=gate_visible,
+            clear_ref=clear_ref,
+            photo_look=photo_look,
+            recovery_key=key,
+        )
+    except BaseException:
+        _recovery_drop_pending(key)
+        raise
+
+
+async def _enhance_v1_body(
+    request: Request,
+    device_id: str = Form(...),
+    image: UploadFile = File(...),
+    context: Optional[UploadFile] = File(None),
+    steps: Optional[list[UploadFile]] = File(None),
+    quality: str = Form("hd"),
+    zoom: float = Form(1.0),
+    optical_limit: float = Form(1.0),
+    filter_id: Optional[str] = Form(None),
+    night: bool = Form(False),
+    mode: str = Form("photo"),
+    color_filter: Optional[str] = Form(None),
+    subject: Optional[str] = Form(None),
+    macro_level: Optional[str] = Form(None),
+    part: Optional[str] = Form(None),
+    subject_sure: bool = Form(False),
+    context_boxed: bool = Form(False),
+    zoom_ladder: bool = Form(False),
+    zoom_clean: bool = Form(False),
+    zoom_source: bool = Form(False),
+    micro_steps: bool = Form(False),
+    simple_macro: bool = Form(False),
+    gate_object: Optional[str] = Form(None),
+    gate_part: Optional[str] = Form(None),
+    gate_visible: Optional[str] = Form(None),
+    clear_ref: bool = Form(False),
+    photo_look: Optional[str] = Form(None),
+    recovery_key: Optional[str] = None,
 ):
     dev = _check_device(device_id)
     mode = (mode or "photo").strip().lower()
@@ -1249,38 +1327,176 @@ async def enhance_v1(
                 log.warning("UHD SeedVR2 failed, HD delivered (%s): %s", dev, e)
                 upscaled, up_cost, charge_spec = "seedvr_failed", 0.0, hd_spec
 
-        # The phone gave up (Cancel / its own timeout) → don't charge.
+        cost = (body.get("usage") or {}).get("cost")
+        note = (f"{charge_spec.tier} z{zoom:g} {mode} {enh_model.split('/')[-1]}"
+                f"{' ' + color_filter if color_filter else ''} cost={cost}")
+        media = "image/png" if out[:4] == b"\x89PNG" else "image/jpeg"
+        base_headers = {
+            "X-Enhance-Model": enh_model,
+            "X-Enhance-Aspect": aspect,
+            "X-Context-Used": "1" if with_ctx else "0",
+            "X-Night": "1" if is_night else "0",
+            "X-Mode": mode,
+        }
+        if level is not None:
+            base_headers["X-Macro-Level"] = level
+        if cost is not None:
+            base_headers["X-Enhance-Cost"] = str(cost)
+        if similarity is not None:
+            base_headers["X-Structure"] = f"{similarity:.3f}"
+        base_headers["X-Upscale"] = upscaled
+        if up_cost:
+            base_headers["X-Upscale-Cost"] = str(up_cost)
+
+        # The phone gave up (Cancel / its own timeout / network drop) → not
+        # charged now. v11.71: with a request_id (and no Cancel) the result
+        # is kept for recovery and charged only when the app fetches it.
         if request is not None and await request.is_disconnected():
-            log.info("client disconnected before result — not charged (%s)", dev)
+            if _recovery_stash(recovery_key, out, media, base_headers, charge_spec, note):
+                log.info("client disconnected — result kept for recovery, charged only "
+                         "if fetched (%s)", dev)
+            else:
+                log.info("client disconnected before result — not charged (%s)", dev)
             raise ai_failure(499, "cancelled", "client disconnected")
 
         # Success → charge now (atomic re-decide inside the ledger).
-        cost = (body.get("usage") or {}).get("cost")
-        state, charged = led.commit(dev, charge_spec, now_utc(),
-                                    note=f"{charge_spec.tier} z{zoom:g} {mode} {enh_model.split('/')[-1]}"
-                                         f"{' ' + color_filter if color_filter else ''} cost={cost}")
+        state, charged = led.commit(dev, charge_spec, now_utc(), note=note)
 
-    media = "image/png" if out[:4] == b"\x89PNG" else "image/jpeg"
     headers = {
-        "X-Enhance-Model": enh_model,
-        "X-Enhance-Aspect": aspect,
+        **base_headers,
         "X-Credits-Charged": str(charged.credits),
         "X-Trials-Used": ",".join(charged.trials),
-        "X-Context-Used": "1" if with_ctx else "0",
-        "X-Night": "1" if is_night else "0",
-        "X-Mode": mode,
         "X-Account": L.state_header(state),
     }
-    if level is not None:
-        headers["X-Macro-Level"] = level
-    if cost is not None:
-        headers["X-Enhance-Cost"] = str(cost)
-    if similarity is not None:
-        headers["X-Structure"] = f"{similarity:.3f}"
-    headers["X-Upscale"] = upscaled
-    if up_cost:
-        headers["X-Upscale-Cost"] = str(up_cost)
+    # v11.71: already charged → a re-fetch after a dropped response is free.
+    _recovery_delivered(recovery_key, out, media, headers)
     return Response(content=out, media_type=media, headers=headers)
+
+
+# --------------------------------------------------------------------------
+# v11.71 result recovery after a network drop (env RESULT_RECOVERY, default
+# on). The app sends a request_id with each enhance. If the phone drops off
+# before the result arrives, the finished image is kept (in memory, ~30 min)
+# and charged ONLY when the app fetches it; Cancel (POST /v1/enhance/cancel)
+# drops it with no charge. A result whose response was already charged but
+# never arrived can be fetched again for free. Failed / refused / rejected
+# calls are never kept or charged (refund policy: failure or safety block →
+# no credit; a delivered bad-quality result → no refund).
+# --------------------------------------------------------------------------
+RESULT_RECOVERY = _flag("RESULT_RECOVERY", "1")
+RECOVERY_TTL_S = float(os.environ.get("RECOVERY_TTL_S", "1800"))
+RECOVERY_MAX = int(os.environ.get("RECOVERY_MAX", "40"))
+_RECOVERY_RID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+_recovery: dict[str, dict] = {}
+
+
+def _recovery_key(dev: str, request_id: Optional[str]) -> Optional[str]:
+    rid = (request_id or "").strip()
+    if not RESULT_RECOVERY or not _RECOVERY_RID.match(rid):
+        return None
+    return f"{dev}:{rid}"
+
+
+def _recovery_purge() -> None:
+    now = time.monotonic()
+    for k in [k for k, e in _recovery.items() if now - e["t"] > RECOVERY_TTL_S]:
+        _recovery.pop(k, None)
+    while len(_recovery) > RECOVERY_MAX:
+        _recovery.pop(min(_recovery, key=lambda k: _recovery[k]["t"]), None)
+
+
+def _recovery_start(device_id: str, request_id: Optional[str]) -> Optional[str]:
+    key = _recovery_key(_check_device(device_id), request_id)
+    if key is None:
+        return None
+    _recovery_purge()
+    e = _recovery.get(key)
+    if e is not None and e["state"] == "cancelled":
+        raise ai_failure(499, "cancelled", "cancelled by the app")
+    if e is None or e["state"] == "pending":
+        _recovery[key] = {"state": "pending", "t": time.monotonic()}
+    return key
+
+
+def _recovery_drop_pending(key: Optional[str]) -> None:
+    if key and (_recovery.get(key) or {}).get("state") == "pending":
+        _recovery.pop(key, None)
+
+
+def _recovery_stash(key, out, media, headers, spec, note) -> bool:
+    e = _recovery.get(key) if key else None
+    if e is None or e["state"] != "pending":
+        return False  # no request_id / cancelled → dropped, not charged
+    _recovery[key] = {"state": "ready", "t": time.monotonic(), "out": out, "media": media,
+                      "headers": dict(headers), "spec": spec, "note": note}
+    _recovery_purge()
+    return True
+
+
+def _recovery_delivered(key, out, media, headers) -> None:
+    e = _recovery.get(key) if key else None
+    if e is None or e["state"] != "pending":
+        return
+    _recovery[key] = {"state": "charged", "t": time.monotonic(), "out": out, "media": media,
+                      "headers": dict(headers)}
+    _recovery_purge()
+
+
+async def _recovery_serve(dev: str, key: str):
+    """Deliver a kept result: a 'ready' one is charged now (once); a
+    'charged' one is sent again for free. None when nothing is kept."""
+    lock = _device_locks.setdefault(dev, asyncio.Lock())
+    async with lock:
+        e = _recovery.get(key)
+        if e is None or e["state"] not in ("ready", "charged"):
+            return None
+        led = get_ledger()
+        if e["state"] == "ready":
+            state, charged = led.commit(dev, e["spec"], now_utc(), note=f"{e['note']} recovered")
+            if not charged.allowed:
+                _recovery.pop(key, None)
+                raise HTTPException(status_code=402, detail={"reason": charged.reason})
+            e["headers"].update({"X-Credits-Charged": str(charged.credits),
+                                 "X-Trials-Used": ",".join(charged.trials)})
+            e["state"], e["t"] = "charged", time.monotonic()
+            e.pop("spec", None)
+        else:
+            state = led.load(dev, now_utc())
+        headers = {**e["headers"], "X-Account": L.state_header(state), "X-Recovered": "1"}
+        return Response(content=e["out"], media_type=e["media"], headers=headers)
+
+
+_RECOVERY_404 = {"reason": "not_found", "message": "No photo to recover. No credits used."}
+
+
+@app.get("/v1/enhance/result/{request_id}")
+async def enhance_result(request_id: str, device_id: str):
+    dev = _check_device(device_id)
+    key = _recovery_key(dev, request_id)
+    _recovery_purge()
+    e = _recovery.get(key) if key else None
+    if e is None or e["state"] == "cancelled":
+        raise HTTPException(status_code=404, detail=_RECOVERY_404)
+    if e["state"] == "pending":
+        return JSONResponse({"status": "pending"}, status_code=202)
+    r = await _recovery_serve(dev, key)
+    if r is None:
+        raise HTTPException(status_code=404, detail=_RECOVERY_404)
+    return r
+
+
+@app.post("/v1/enhance/cancel")
+async def enhance_cancel(device_id: str = Form(...), request_id: str = Form(...)):
+    """v11.71 the app's Cancel: a running enhance is dropped with no charge."""
+    dev = _check_device(device_id)
+    key = _recovery_key(dev, request_id)
+    if key is None:
+        return {"ok": False}
+    e = _recovery.get(key)
+    if e is not None and e["state"] == "charged":
+        return {"ok": False, "charged": True}
+    _recovery[key] = {"state": "cancelled", "t": time.monotonic()}
+    return {"ok": True}
 
 
 # --------------------------------------------------------------------------
