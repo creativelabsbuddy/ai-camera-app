@@ -28,3 +28,7 @@ const bool kNoToneBar = true;
 /// feathered patch, capped near the cheek brightness (no white circles, no
 /// blur on lashes). False → the v11.70 retouch maths.
 const bool kRetouchEyeFix = true;
+
+/// Editor Adjust: a "None" preset FIRST in the preset row; it zeros every
+/// slider. False → the v11.70 row (Clear, Bright, Punchy, Soft, saved).
+const bool kAdjustNone = true;

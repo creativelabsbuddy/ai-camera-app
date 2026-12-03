@@ -671,7 +671,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
   );
 
   Widget _adjustPanel() {
-    final presets = [...kAdjustPresets, ..._userPresets];
+    final presets = adjustPresetRow(_userPresets); // v11.71 None first
     return Column(
       children: [
         SizedBox(

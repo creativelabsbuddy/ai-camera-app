@@ -158,6 +158,21 @@ class AdjustPreset {
   }
 }
 
+/// v11.71 "None": every slider at zero (shown first, [kAdjustNone]).
+const AdjustPreset kAdjustNonePreset = AdjustPreset(
+  'None',
+  AdjustParams(),
+  builtIn: true,
+);
+
+/// v11.71 the Adjust preset row: None first ([kAdjustNone]), the built-in
+/// presets, then the user's saved presets. Pure.
+List<AdjustPreset> adjustPresetRow(List<AdjustPreset> user) => [
+  if (kAdjustNone) kAdjustNonePreset,
+  ...kAdjustPresets,
+  ...user,
+];
+
 /// Built-in presets: Clear, Bright, Punchy, Soft.
 const List<AdjustPreset> kAdjustPresets = [
   AdjustPreset(

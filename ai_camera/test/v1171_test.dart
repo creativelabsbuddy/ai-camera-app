@@ -221,6 +221,17 @@ void main() {
       expect(maxD, lessThan(12), reason: 'eye area nearly untouched');
     });
   });
+
+  group('item 5 Adjust None first', () {
+    test('None is first and zeros every slider', () {
+      expect(kAdjustNone, isTrue);
+      final row = adjustPresetRow(const [AdjustPreset('Mine', AdjustParams(contrast: 0.3))]);
+      expect(row.map((p) => p.name), ['None', 'Clear', 'Bright', 'Punchy', 'Soft', 'Mine']);
+      expect(row.first.params.isNeutral, isTrue);
+      expect(row.first.params, const AdjustParams());
+      expect(row.first.builtIn, isTrue);
+    });
+  });
 }
 
 class _FakeEnhance extends EnhanceService {
