@@ -520,6 +520,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
   bool get _toneStripOn =>
       kTonePresets &&
       !kNoToneChips && // v11.70: no tone chips on the camera
+      !kNoToneBar && // v11.71: no tone chip rows anywhere
       !_aiMode &&
       _shootMode == ShootMode.photo &&
       !_night &&

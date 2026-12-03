@@ -280,6 +280,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   bool _toneLocked = false;
 
   bool get _toneAllowed =>
+      !kNoToneBar && // v11.71: no Auto Tone / Adjust / Reset / tone chips
       (kAutoTone || kTonePresets) &&
       widget.toneEnabled &&
       _source == PhotoSource.normalCapture &&

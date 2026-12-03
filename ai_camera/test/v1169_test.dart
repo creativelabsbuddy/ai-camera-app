@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ai_camera/config/features_v1171.dart';
 import 'package:ai_camera/config/ai_config.dart';
 import 'package:ai_camera/config/features_v1169.dart';
 import 'package:ai_camera/models/photo_look.dart';
@@ -739,7 +740,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await t.pump(const Duration(seconds: 2));
-    });
+    }, skip: kNoToneBar); // v11.71: tone bar removed
 
     testWidgets('Pro AI capture has no tone bar', (t) async {
       final fake = _FakeEnhance();

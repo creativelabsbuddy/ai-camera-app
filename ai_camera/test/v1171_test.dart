@@ -4,7 +4,12 @@ import 'dart:io';
 import 'package:ai_camera/config/features_v1171.dart';
 import 'package:ai_camera/models/quality_tier.dart';
 import 'package:ai_camera/services/fal_seedvr.dart';
+import 'package:ai_camera/screens/preview_screen.dart';
 import 'package:ai_camera/screens/video_screen.dart';
+import 'package:ai_camera/services/ai_call.dart';
+import 'package:ai_camera/services/enhance_service.dart';
+import 'package:ai_camera/services/tone.dart';
+import 'package:image/image.dart' as img;
 import 'package:ai_camera/services/account_service.dart';
 import 'package:ai_camera/services/saved_styles.dart';
 import 'package:ai_camera/services/style_samples.dart';
@@ -112,4 +117,57 @@ void main() {
       expect(prev, contains('if (!kVideoEnabled) return; // v11.71 test phase: video off'));
     });
   });
+
+  group('item 3 no tone bar', () {
+    test('flag on', () => expect(kNoToneBar, isTrue));
+
+    testWidgets('Normal capture: no Auto Tone / Adjust / Reset / chips', (
+      t,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      AccountService.resetForTest();
+      final dir = Directory.systemTemp.createTempSync('v1171p');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final photo = File('${dir.path}/shot.jpg')
+        ..writeAsBytesSync(
+          img.encodeJpg(
+            img.Image(width: 64, height: 48)..clear(img.ColorRgb8(40, 45, 70)),
+          ),
+        );
+      final fake = _FakeEnhance();
+      await t.pumpWidget(
+        MaterialApp(
+          home: PreviewScreen(
+            imageFile: photo,
+            enhanceService: fake,
+            tonePreset: TonePreset.warm,
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump();
+      }
+      expect(fake.jobs, isEmpty);
+      expect(find.byKey(const ValueKey('tone_bar')), findsNothing);
+      expect(find.byKey(const ValueKey('tone_auto_toggle')), findsNothing);
+      expect(find.byKey(const ValueKey('tone_adjust')), findsNothing);
+      expect(find.byKey(const ValueKey('tone_reset')), findsNothing);
+      expect(find.byKey(const ValueKey('tone_vivid')), findsNothing);
+      expect(find.textContaining('Auto Tone'), findsNothing);
+      await t.pump(const Duration(seconds: 2));
+    });
+  });
+}
+
+class _FakeEnhance extends EnhanceService {
+  final jobs = <EnhanceJob>[];
+
+  @override
+  Future<EnhanceResult> enhance(EnhanceJob job, {AiCancelToken? cancel}) async {
+    jobs.add(job);
+    return const EnhanceResult();
+  }
 }

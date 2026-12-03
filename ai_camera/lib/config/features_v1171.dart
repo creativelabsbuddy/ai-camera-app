@@ -15,3 +15,9 @@ const bool kUhdTier = false;
 /// video credits / options fetched. Images, styles and every other image
 /// feature stay. Server: env VIDEO_ENABLED (default off). True → v11.70.
 const bool kVideoEnabled = false;
+
+/// No Auto Tone / Adjust / Reset pills and no tone-preset chip rows after a
+/// Normal capture (the camera chips are already off: kNoToneChips). The
+/// photo is shown exactly as captured; Edit (Crop · Adjust · Retouch · Skin
+/// Tone) is the place for free changes. False → the v11.70 tone bar.
+const bool kNoToneBar = true;
