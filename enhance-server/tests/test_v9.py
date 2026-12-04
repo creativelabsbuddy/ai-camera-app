@@ -88,7 +88,7 @@ def test_apply_style_cost_only_on_success(env):
     r = apply(c, style_id="paris_eiffel")
     assert r.status_code == 200, r.text
     js = r.json()
-    assert js["credits_charged"] == 2 and js["trials_used"] == []
+    assert js["credits_charged"] == 1 and js["trials_used"] == []  # v11.71: library style = 1
     assert len(js["images"]) == 1
     out = Image.open(io.BytesIO(base64.b64decode(js["images"][0])))
     assert max(out.size) == 800  # v9.1: looks are NOT upscaled (model native size)
@@ -100,6 +100,8 @@ def test_apply_style_cost_only_on_success(env):
     assert up.calls[-1]["model"] == main.KLEIN_MODEL
     assert "quality" not in up.calls[-1] and "resolution" not in up.calls[-1]
     assert len(up.calls[-1]["input_references"]) == 1
+    assert account(c, "dev_look_1")["state"]["free_daily"] == 1
+    assert apply(c, style_id="paris_eiffel").status_code == 200
     assert account(c, "dev_look_1")["state"]["free_daily"] == 0
     # Out of credits → 402, no upstream call.
     n = len(up.calls)
@@ -113,11 +115,14 @@ def test_apply_style_cost_only_on_success(env):
     assert account(c, "dev_look_1")["state"]["pack_credits"] == 25
     up.mode = "ok"
     r = apply(c, style_id="paris_eiffel")
-    assert r.json()["credits_charged"] == 2 and r.json()["trials_used"] == []
-    assert account(c, "dev_look_1")["state"]["pack_credits"] == 23
+    assert r.json()["credits_charged"] == 1 and r.json()["trials_used"] == []
+    assert account(c, "dev_look_1")["state"]["pack_credits"] == 24
 
 
-def test_style_cost_uses_admin_value(env):
+def test_style_cost_uses_admin_value(env, monkeypatch):
+    # v11.71: fixed 1-credit library styles are the default; the admin value
+    # is honoured again only with STYLE_CREDITS_FIXED=0 (see test_v1171_credits).
+    monkeypatch.setenv("STYLE_CREDITS_FIXED", "0")
     c, store, _ = env
     c.post("/v1/purchase", json={"device_id": "dev_look_1", "product_id": "pack_25"})
     s = store.get("silk_saree")
@@ -136,7 +141,7 @@ def test_pro_only_style_needs_pro(env):
     assert up.calls == []
     c.post("/v1/purchase", json={"device_id": "dev_look_1", "product_id": "pro_monthly"})
     r = apply(c, style_id="royal_sherwani")
-    assert r.status_code == 200 and r.json()["credits_charged"] == 3
+    assert r.status_code == 200 and r.json()["credits_charged"] == 1
     assert r.json()["trials_used"] == []  # Pro never burns trials
 
 
@@ -150,7 +155,7 @@ def test_variations_cost_4x_and_partial_results_charged_per_image(env):
     # Fake upstream returns 1 image per call → server tops up with single calls.
     r = apply(c, style_id="black_suit", variations=4)
     js = r.json()
-    assert len(js["images"]) == 4 and js["credits_charged"] == 8 and js["trials_used"] == []
+    assert len(js["images"]) == 4 and js["credits_charged"] == 4 and js["trials_used"] == []
     assert up.calls[0]["n"] == 4 and len(up.calls) == 4
     # Only 2 of 4 came back → charged for 2 images only, trial untouched.
     calls = {"n": 0}
@@ -163,11 +168,11 @@ def test_variations_cost_4x_and_partial_results_charged_per_image(env):
 
     main.call_openrouter = flaky  # restored by monkeypatch fixture teardown
     r = apply(c, dev="dev_look_2", style_id="diwali_lights", variations=4)
-    assert r.status_code == 402  # free device: 2 credits < 8 needed up front
+    assert r.status_code == 402  # free device: 2 credits < 4 needed up front
     c.post("/v1/purchase", json={"device_id": "dev_look_2", "product_id": "pack_25"})
     r = apply(c, dev="dev_look_2", style_id="diwali_lights", variations=4)
     js = r.json()
-    assert len(js["images"]) == 2 and js["credits_charged"] == 4 and js["trials_used"] == []
+    assert len(js["images"]) == 2 and js["credits_charged"] == 2 and js["trials_used"] == []
     assert "library_style" in account(c, "dev_look_2")["trials_available"]
 
 
@@ -176,11 +181,11 @@ def test_custom_change_free_users_pay_tier_credits(env):
     r = apply(c, custom="make my shirt red", quality="hd")
     assert r.status_code == 200
     js = r.json()
-    assert js["credits_charged"] == 1 and js["trials_used"] == []  # custom never uses the style trial
+    assert js["credits_charged"] == 2 and js["trials_used"] == []  # v11.71: custom = 2; never the style trial
     sent = up.calls[-1]["prompt"]
     assert "Requested change: make my shirt red" in sent and sent.startswith(P.LOOK_IDENTITY_PROMPT)
     r = apply(c, custom="x", quality="full_hd")
-    assert r.status_code == 402  # 1 credit left < 2
+    assert r.status_code == 402  # 0 credits left < 2
     assert apply(c).status_code == 400  # neither style nor prompt
 
 

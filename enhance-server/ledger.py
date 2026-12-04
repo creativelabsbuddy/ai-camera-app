@@ -1,10 +1,13 @@
 """Credits / Pro / starter-trial rules + SQLite ledger.
 
 Rules mirror ai_camera/lib/services/entitlements.dart 1:1 (both unit tested):
-* Free: 2 HD credits/day, reset at IST midnight, SET (no rollover/stacking),
-  only pay for HD.
-* Pro ₹99: 100 credits per 30-day period (reset, no rollover) + Pro features.
-* Packs: never expire. Cost = tier only (1/2/4/8).
+* Free: 3 credits ONCE at signup (stored as pack credits) + 2 HD credits/day,
+  reset at IST midnight, SET (no rollover/stacking), only pay for HD.
+* Pro ₹99: 30 credits per 30-day period; Pro Plus ₹199: 60 credits per
+  30-day period (reset, no rollover) + Pro features.
+* Packs: ₹49 = 12 credits, never expire. Cost = tier only (HD 1 / Full HD 2
+  / Ultra HD 3). v11.71 FINAL credits (Ankush): HD 1, library style 1,
+  custom prompt 2, Full HD 2, Ultra HD 3; no 4K tier.
 * Starter trials (once per device): high_zoom, ai_filter, library_style,
   uhd_4k. A shot using a trial is free. Pro never burns trials.
 * Nothing is charged until the AI result succeeded (commit after success).
@@ -24,6 +27,12 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 FREE_DAILY = 2
+# v11.71: credits granted ONCE when a device first creates its account.
+# Stored as pack credits (never expire, no schema change).
+SIGNUP_CREDITS = 3
+# v11.71 FINAL per-photo credits besides the tiers below.
+LIBRARY_STYLE_CREDITS = 1
+CUSTOM_PROMPT_CREDITS = 2
 PRO_PERIOD = dt.timedelta(days=30)
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -31,14 +40,16 @@ TIERS = {
     # id: (label, credits, flare quality, flare resolution, min long side)
     "hd": ("HD", 1, "low", "1K", 1024),
     "full_hd": ("Full HD", 2, "medium", "1.5K", 1920),
-    "ultra_hd": ("Ultra HD", 4, "high", "2K", 2560),
-    "4k": ("4K", 8, "high", "4K", 3840),
+    "ultra_hd": ("Ultra HD", 3, "high", "2K", 2560),
 }
-PREMIUM_TIERS = {"ultra_hd", "4k"}
+# v11.71: no 4K tier. An old app that still sends "4k" is mapped to
+# ultra_hd by the enhance route (see main.py).
+PREMIUM_TIERS = {"ultra_hd"}
+LEGACY_QUALITY = {"4k": "ultra_hd"}
 
 # v11.70: one Pro AI enhance tier (env SINGLE_TIER, default on; "0" → the
 # v11.69 tiers). Every enhance tier an app sends (old apps: full_hd /
-# ultra_hd / 4k) is charged and rendered as this one: Flare low, 1 credit,
+# ultra_hd) is charged and rendered as this one: Flare low, 1 credit,
 # no upscale. Macro keeps its own HD / Full HD qualities; looks keep TIERS.
 SINGLE_TIER = os.environ.get("SINGLE_TIER", "1").strip().lower() not in ("0", "false", "no")
 ENHANCE_TIER = "hd"
@@ -46,6 +57,7 @@ ENHANCE_TIER = "hd"
 
 def enhance_tier(quality: str, mode: str = "photo", single: Optional[bool] = None) -> str:
     """The tier a Pro AI enhance really uses (v11.70)."""
+    quality = LEGACY_QUALITY.get(quality, quality)
     on = SINGLE_TIER if single is None else single
     if not on or mode == "macro":
         return quality
@@ -56,11 +68,11 @@ def enhance_tier(quality: str, mode: str = "photo", single: Optional[bool] = Non
 TRIALS = ("high_zoom", "ai_filter", "library_style", "uhd_4k")
 
 PRODUCTS = {
-    "pro_monthly": {"title": "Pro · 100 credits / month", "price_inr": 99, "credits": 100, "kind": "subscription"},
-    "pack_25": {"title": "25 credits", "price_inr": 49, "credits": 25, "kind": "pack"},
-    "pack_60": {"title": "60 credits", "price_inr": 99, "credits": 60, "kind": "pack"},
-    "pack_140": {"title": "140 credits", "price_inr": 199, "credits": 140, "kind": "pack"},
-    "shot_1": {"title": "1 shot (1 credit)", "price_inr": 5, "credits": 1, "kind": "pack"},
+    # v11.71 FINAL catalogue (Ankush): two subscriptions + one top-up.
+    "pro_monthly": {"title": "Pro · 30 credits / month", "price_inr": 99, "credits": 30, "kind": "subscription"},
+    "pro_plus_monthly": {"title": "Pro Plus · 60 credits / month", "price_inr": 199, "credits": 60,
+                         "kind": "subscription"},
+    "pack_12": {"title": "12 credits", "price_inr": 49, "credits": 12, "kind": "pack"},
 }
 
 
@@ -91,7 +103,7 @@ class State:
 
     @staticmethod
     def initial(now: dt.datetime) -> "State":
-        return State(free_daily=FREE_DAILY, free_daily_date=ist_date(now))
+        return State(free_daily=FREE_DAILY, free_daily_date=ist_date(now), pack_credits=SIGNUP_CREDITS)
 
     def is_pro(self, now: dt.datetime) -> bool:
         return self.pro_until is not None and now < self.pro_until

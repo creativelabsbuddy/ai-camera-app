@@ -116,7 +116,7 @@ def test_insufficient_credits_falls_back_charges_normally(env, monkeypatch):  # 
 
 def test_tiers_and_credits_unchanged():
     import ledger as L
-    assert L.TIERS["hd"][1] == 1 and L.TIERS["full_hd"][1] == 2 and L.TIERS["ultra_hd"][1] == 4
+    assert L.TIERS["hd"][1] == 1 and L.TIERS["full_hd"][1] == 2 and L.TIERS["ultra_hd"][1] == 3 and "4k" not in L.TIERS
     # v11.70 single tier: no upscale at all (v11.69: {"full_hd": 1920, "ultra_hd": 2560}).
     assert main.UPSCALE_TIERS == ({} if L.SINGLE_TIER else {"full_hd": 1920, "ultra_hd": 2560})
 

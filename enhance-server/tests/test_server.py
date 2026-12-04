@@ -79,9 +79,10 @@ def test_health_and_products(env):
     assert c.get("/health").json()["ok"] is True
     p = c.get("/v1/products").json()
     ids = {x["id"]: x for x in p["products"]}
-    assert ids["pro_monthly"]["price_inr"] == 99 and ids["pro_monthly"]["credits"] == 100
-    assert (ids["pack_25"]["price_inr"], ids["pack_60"]["price_inr"], ids["pack_140"]["price_inr"]) == (49, 99, 199)
-    assert [t["credits"] for t in p["tiers"]] == [1, 2, 4, 8]
+    # v11.71 products are asserted for real in test_v1171_credits.py (this
+    # module's fixture re-adds the legacy funding packs).
+    assert ids["pro_monthly"]["price_inr"] == 99
+    assert [t["credits"] for t in p["tiers"]] == [1, 2, 3]
 
 
 def test_new_device_gets_two_free_hd(env):
@@ -182,8 +183,8 @@ def test_pro_purchase_zoom_and_expiry(env):
     r = enhance(c, zoom=50, quality="ultra_hd")
     assert r.status_code == 200
     assert r.headers["x-trials-used"] == ""  # Pro never burns trials
-    assert r.headers["x-credits-charged"] == "4"  # cost = tier only, not zoom
-    assert account(c)["state"]["sub_credits"] == 96
+    assert r.headers["x-credits-charged"] == "3"  # cost = tier only, not zoom
+    assert account(c)["state"]["sub_credits"] == 97
     # Expiry drops unused sub credits (no rollover).
     clock["now"] = T0 + dt.timedelta(days=31)
     a = account(c)

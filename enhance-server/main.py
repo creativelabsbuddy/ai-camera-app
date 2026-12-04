@@ -1669,13 +1669,14 @@ async def apply_look(
         else:
             style_prompt = style.prompt
         tier = LOOK_TIER
-        spec = L.LookSpec(credit_cost=style.credit_cost, variations=variations, pro_only=style.pro_only,
+        spec = L.LookSpec(credit_cost=style.effective_credit_cost, variations=variations, pro_only=style.pro_only,
                           allow_trial=style.free_trial)
     elif custom:
+        quality = L.LEGACY_QUALITY.get(quality, quality)  # v11.71: old "4k" → ultra_hd
         if quality not in L.TIERS:
             raise HTTPException(status_code=400, detail="unknown quality")
         tier = look_tier(quality)
-        spec = L.LookSpec(credit_cost=L.TIERS[tier][1], variations=variations, is_style=False)
+        spec = L.LookSpec(credit_cost=L.CUSTOM_PROMPT_CREDITS, variations=variations, is_style=False)
     else:
         raise HTTPException(status_code=400, detail="style_id or custom_prompt required")
 

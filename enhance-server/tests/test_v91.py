@@ -107,7 +107,7 @@ def test_variations_top_up_in_parallel(env, monkeypatch):
     r = apply(c, dev="dev_v91_6", style_id="paris_eiffel", variations=4)
     assert r.status_code == 200, r.text
     assert ns == [4, 1, 1, 1] and len(r.json()["images"]) == 4
-    assert r.json()["credits_charged"] == 8
+    assert r.json()["credits_charged"] == 4
 
 
 def test_needs_person_flag_public_and_admin_editable(env):

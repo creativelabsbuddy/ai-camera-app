@@ -16,6 +16,34 @@ def _isolated_v11_stores(tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _no_signup_bonus(request, monkeypatch):
+    """v11.71 gives a new device 3 signup credits. Most older tests count
+    credits from the 2 free daily ones, so they run without the bonus;
+    tests marked `signup_bonus` (and test_v1171_credits) keep it."""
+    import ledger as L
+    if request.node.get_closest_marker("signup_bonus") is None and \
+            "test_v1171_credits" not in request.node.nodeid:
+        monkeypatch.setattr(L, "SIGNUP_CREDITS", 0)
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _legacy_test_packs(request, monkeypatch):
+    """v11.71 removed pack_25/pack_60/pack_140/shot_1 from the real catalogue
+    (final: pro_monthly, pro_plus_monthly, pack_12). Older tests use those
+    ids only as a convenient way to fund a device, so they are re-added for
+    TESTS ONLY. test_v1171_credits runs against the real catalogue."""
+    import ledger as L
+    if "test_v1171_credits" not in request.node.nodeid:
+        monkeypatch.setitem(L.PRODUCTS, "pack_25", {"title": "t25", "price_inr": 49, "credits": 25, "kind": "pack"})
+        monkeypatch.setitem(L.PRODUCTS, "pack_60", {"title": "t60", "price_inr": 99, "credits": 60, "kind": "pack"})
+        monkeypatch.setitem(L.PRODUCTS, "pack_140", {"title": "t140", "price_inr": 199, "credits": 140, "kind": "pack"})
+        monkeypatch.setitem(L.PRODUCTS, "pro_monthly",
+                            {"title": "Pro", "price_inr": 99, "credits": 100, "kind": "subscription"})
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
     """Tests never reach OpenRouter (or any network): no key, and every
     real httpx request raises."""

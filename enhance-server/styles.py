@@ -21,6 +21,8 @@ from typing import Optional
 
 from PIL import Image, ImageOps
 
+import ledger as L
+
 MEDIA_URL_PREFIX = "/media/styles/"
 MAX_IMAGE_LONG = 1600
 MAX_REFERENCES = 4
@@ -95,12 +97,23 @@ class Style:
     # v11.58: image model for this style (see STYLE_MODELS).
     model: str = DEFAULT_STYLE_MODEL
 
+    @property
+    def effective_credit_cost(self) -> int:
+        """v11.71 FINAL: every paid photo library style / filter costs
+        LIBRARY_STYLE_CREDITS (1); the admin per-style value is kept in the
+        DB but only 0 (free) is honoured. Env STYLE_CREDITS_FIXED=0 → use
+        the admin value again. Video styles are untouched."""
+        if (self.media_type == "photo" and self.credit_cost > 0
+                and os.environ.get("STYLE_CREDITS_FIXED", "1").strip().lower() not in ("0", "false", "no")):
+            return L.LIBRARY_STYLE_CREDITS
+        return self.credit_cost
+
     def public_json(self) -> dict:
         return {
             "id": self.id,
             "name": self.name,
             "category": self.category,
-            "credit_cost": self.credit_cost,
+            "credit_cost": self.effective_credit_cost,
             "pro_only": self.pro_only,
             "sort_order": self.sort_order,
             "image_url": MEDIA_URL_PREFIX + self.display_image if self.display_image else None,
@@ -115,7 +128,9 @@ class Style:
 
     def admin_json(self) -> dict:
         """Full record for the token/admin API only (includes the prompt)."""
-        return {**self.public_json(), "prompt": self.prompt, "enabled": self.enabled,
+        return {**self.public_json(), "credit_cost": self.credit_cost,
+                "effective_credit_cost": self.effective_credit_cost,
+                "prompt": self.prompt, "enabled": self.enabled,
                 "media_type": self.media_type, "free_trial": self.free_trial, "display_image": self.display_image,
                 "ref_images": list(self.ref_images)}
 
