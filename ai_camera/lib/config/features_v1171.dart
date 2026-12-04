@@ -80,3 +80,9 @@ const bool kNightTileAlign = true;
 /// the sharpest single frame is kept (darker / noisier is fine, the AI
 /// cleans it). False → the v11.70 merge for Pro Night too.
 const bool kProNightSharpestFrame = true;
+
+/// Pro photo enhance (PreviewScreen): after the 3 s AiGate countdown, the
+/// mid-process Cancel button on the wave overlay is hidden. The start-window
+/// Cancel (and the "Ask before enhancing" Cross) is unchanged. Styles /
+/// Looks keep their Cancel. False → the v11.70 button during processing.
+const bool kHideMidProcessCancel = true;

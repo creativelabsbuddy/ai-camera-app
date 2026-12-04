@@ -1497,7 +1497,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
               light: _overlayLight,
               label: _overlayLabel,
               showElapsed: !_overlayLight,
-              onCancel: _overlayLight ? null : _cancelAi,
+              onCancel: (kHideMidProcessCancel || _overlayLight)
+                  ? null
+                  : _cancelAi,
               note: kAiBlurNote,
               child: Stack(
                 fit: StackFit.expand,
@@ -1752,7 +1754,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 light: _overlayLight,
                 label: _overlayLabel,
                 showElapsed: !_overlayLight,
-                onCancel: _overlayLight ? null : _cancelAi,
+                onCancel: (kHideMidProcessCancel || _overlayLight)
+                    ? null
+                    : _cancelAi,
                 note: kAiBlurNote,
                 // Cross-fade original → enhanced result when it lands.
                 // v11.69: press and hold → the original (tone compare).
