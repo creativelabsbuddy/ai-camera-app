@@ -86,3 +86,14 @@ const bool kProNightSharpestFrame = true;
 /// Cancel (and the "Ask before enhancing" Cross) is unchanged. Styles /
 /// Looks keep their Cancel. False → the v11.70 button during processing.
 const bool kHideMidProcessCancel = true;
+
+/// After a Style result, the small style cards under the photo (LookScreen
+/// "Try another" strip) show styles related to the one just used, from the
+/// admin style fields that actually exist: same [AiStyle.category] first
+/// (admin "Category", e.g. Travel / Outfit). There is no sub-category and
+/// no tags in the app or admin data, so those steps are skipped. If too
+/// few (see kRelatedStyleFillBelow), fill with the same [AiStyle.uiCategory]
+/// (admin "App category" chip). If nothing related exists, the general
+/// catalog list is shown (the style just used is still excluded). False →
+/// the v11.70 full list, including the style just used.
+const bool kRelatedStyleCards = true;

@@ -12,6 +12,8 @@ import '../services/entitlements.dart';
 import '../services/look_service.dart';
 import '../services/person_check.dart';
 import '../services/photo_saver.dart';
+import '../config/features_v1171.dart';
+import '../services/related_styles.dart';
 import '../services/style_catalog.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ai_working_frame.dart';
@@ -408,7 +410,9 @@ class _LookScreenState extends State<LookScreen> {
                       ValueListenableBuilder<CreditState?>(
                         valueListenable: account.state,
                         builder: (context, st, _) => StyleCardStrip(
-                          styles: styles,
+                          styles: kRelatedStyleCards && _job.style != null
+                              ? relatedStyles(used: _job.style!, all: styles)
+                              : styles,
                           isPro: st?.isPro(account.now) ?? false,
                           trialAvailable:
                               st?.trialAvailable(StarterTrial.libraryStyle) ??
