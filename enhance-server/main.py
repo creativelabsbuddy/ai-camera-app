@@ -1365,21 +1365,27 @@ async def _enhance_v1_body(
         if up_cost:
             base_headers["X-Upscale-Cost"] = str(up_cost)
 
-        # The phone gave up (Cancel / its own timeout / network drop) → not
-        # charged now. v11.71: with a request_id (and no Cancel) the result
-        # is kept for recovery and charged only when the app fetches it.
-        # v11.71: a Cancel that came in after the provider call started does
-        # not make the result free — fall through to the charge below.
-        cancel_charge = _recovery_cancel_charges(recovery_key)
-        if cancel_charge:
-            log.info("cancel arrived after the provider call started — charging (%s)", dev)
-        if request is not None and not cancel_charge and await request.is_disconnected():
+        # Success: a good result is charged as soon as it is produced
+        # (CHARGE_ON_PRODUCE), even if the phone already dropped off. The
+        # image is kept ~30 min; a later fetch / retry of the same
+        # request_id is free. Failed / 422 / safety stays free (we never
+        # reach here). Mid-call Cancel still charges (CANCEL_CHARGES).
+        # Flag off + disconnect → old path: stash uncharged, charge on fetch.
+        disconnected = bool(request is not None and await request.is_disconnected())
+        mid_cancel = _recovery_cancel_charges(recovery_key)
+        can_keep = bool(recovery_key and (_recovery.get(recovery_key) or {}).get("state") == "pending")
+        charge_now = (not disconnected) or mid_cancel or (CHARGE_ON_PRODUCE and can_keep)
+        if disconnected and not charge_now:
             if _recovery_stash(recovery_key, out, media, base_headers, charge_spec, note):
                 log.info("client disconnected — result kept for recovery, charged only "
                          "if fetched (%s)", dev)
             else:
                 log.info("client disconnected before result — not charged (%s)", dev)
             raise ai_failure(499, "cancelled", "client disconnected")
+        if mid_cancel:
+            log.info("cancel arrived after the provider call started — charging (%s)", dev)
+        elif disconnected:
+            log.info("client disconnected — charging now, result kept for recovery (%s)", dev)
 
         # Success → charge now (atomic re-decide inside the ledger).
         state, charged = led.commit(dev, charge_spec, now_utc(), note=note)
@@ -1390,21 +1396,25 @@ async def _enhance_v1_body(
         "X-Trials-Used": ",".join(charged.trials),
         "X-Account": L.state_header(state),
     }
-    # v11.71: already charged → a re-fetch after a dropped response is free.
+    # Already charged → a later fetch / retry of this request_id is free.
     _recovery_delivered(recovery_key, out, media, headers)
+    if disconnected:
+        raise ai_failure(499, "cancelled", "client disconnected")
     return Response(content=out, media_type=media, headers=headers)
 
 
 # --------------------------------------------------------------------------
 # v11.71 result recovery after a network drop (env RESULT_RECOVERY, default
 # on). The app sends a request_id with each enhance. If the phone drops off
-# before the result arrives, the finished image is kept (in memory, ~30 min)
-# and charged ONLY when the app fetches it; Cancel (POST /v1/enhance/cancel)
-# before the provider call started drops it with no charge (after → charged,
-# see CANCEL_CHARGES). A result whose response was already charged but
-# never arrived can be fetched again for free. Failed / refused / rejected
-# calls are never kept or charged (refund policy: failure or safety block →
-# no credit; a delivered bad-quality result → no refund).
+# before the result arrives, the finished image is kept (in memory, ~30 min).
+# CHARGE_ON_PRODUCE (default on): credit is charged as soon as the provider
+# successfully produces the result, not only when the phone fetches it; a
+# later fetch / retry of the same request_id is free (no double charge).
+# Cancel before the provider call started (the app's 3 s gate never even
+# sends) is free; after the call started → still charged (CANCEL_CHARGES).
+# Failed / refused / rejected calls are never kept or charged (refund
+# policy: failure or safety block → no credit; a delivered bad-quality
+# result → no refund).
 # --------------------------------------------------------------------------
 RESULT_RECOVERY = _flag("RESULT_RECOVERY", "1")
 # v11.71 cancel policy (Ankush): nothing is free once our provider cost is
@@ -1415,6 +1425,10 @@ RESULT_RECOVERY = _flag("RESULT_RECOVERY", "1")
 # provider) is free. Failed / refused / rejected results stay free.
 # 0 → the earlier behaviour (cancel = dropped, never charged).
 CANCEL_CHARGES = _flag("CANCEL_CHARGES", "1")
+# Charge the user as soon as a successful enhance result exists (our
+# provider cost is incurred). 0 → charge only when the app fetches a
+# kept "ready" result (the earlier recovery behaviour).
+CHARGE_ON_PRODUCE = _flag("CHARGE_ON_PRODUCE", "1")
 RECOVERY_TTL_S = float(os.environ.get("RECOVERY_TTL_S", "1800"))
 RECOVERY_MAX = int(os.environ.get("RECOVERY_MAX", "40"))
 _RECOVERY_RID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")

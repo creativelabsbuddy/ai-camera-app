@@ -35,14 +35,14 @@ def test_network_drop_result_recovered_and_charged_once(env, monkeypatch):  # no
     _gone(monkeypatch)
     r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_abcdef12")
     assert r.status_code == 499
-    assert _acct(c, dev)["free_daily"] == 2  # not charged yet
+    assert _acct(c, dev)["free_daily"] == 1  # charged when the result was produced
     _gone(monkeypatch, False)
     g = c.get("/v1/enhance/result/req_abcdef12", params={"device_id": dev})
     assert g.status_code == 200
     assert g.headers["X-Recovered"] == "1"
     assert g.headers["X-Credits-Charged"] == "1"
     assert g.content[:4] == b"\x89PNG"
-    assert _acct(c, dev)["free_daily"] == 1  # charged on delivery
+    assert _acct(c, dev)["free_daily"] == 1  # fetch is free (already charged)
     # fetching again is free (same result, no second charge)
     g2 = c.get("/v1/enhance/result/req_abcdef12", params={"device_id": dev})
     assert g2.status_code == 200 and g2.content == g.content
@@ -100,6 +100,7 @@ def test_resend_same_id_serves_kept_result(env, monkeypatch):  # noqa: F811
     up.reply = enc(scene(600, 800), "PNG")
     _gone(monkeypatch)
     assert enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_resend01").status_code == 499
+    assert _acct(c, dev)["free_daily"] == 1  # charged on produce, before the retry
     n = len(up.calls)
     _gone(monkeypatch, False)
     r = enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_resend01")
@@ -169,11 +170,15 @@ def test_cancel_after_result_kept_charges_once(env, monkeypatch):  # noqa: F811
     up.reply = enc(scene(600, 800), "PNG")
     _gone(monkeypatch)
     assert enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_kept0001").status_code == 499
-    assert _acct(c, dev)["free_daily"] == 2  # kept, not charged yet
+    assert _acct(c, dev)["free_daily"] == 1  # already charged when produced
     res = _cancel(c, dev, "req_kept0001")
-    assert res == {"ok": True, "charged": True}
+    assert res.get("charged") is True  # already paid; result kept
     assert _acct(c, dev)["free_daily"] == 1
     _cancel(c, dev, "req_kept0001")  # again: no second charge
+    assert _acct(c, dev)["free_daily"] == 1
+    _gone(monkeypatch, False)
+    g = c.get("/v1/enhance/result/req_kept0001", params={"device_id": dev})
+    assert g.status_code == 200 and g.content[:4] == b"\x89PNG"
     assert _acct(c, dev)["free_daily"] == 1
 
 
@@ -199,8 +204,31 @@ def test_cancel_flag_off_old_behaviour(env, monkeypatch):  # noqa: F811
     dev = "dev_cc_5"
     up.reply = enc(scene(600, 800), "PNG")
     monkeypatch.setattr(main, "CANCEL_CHARGES", False)
+    monkeypatch.setattr(main, "CHARGE_ON_PRODUCE", False)
     _gone(monkeypatch)
     enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_off00001")
+    assert _acct(c, dev)["free_daily"] == 2  # stashed, not charged yet
     _cancel(c, dev, "req_off00001")
     assert c.get("/v1/enhance/result/req_off00001", params={"device_id": dev}).status_code == 404
     assert _acct(c, dev)["free_daily"] == 2
+
+
+def test_charge_on_produce_flag_default_on():
+    assert main.CHARGE_ON_PRODUCE is True
+
+
+def test_charge_on_produce_off_charges_on_fetch(env, monkeypatch):  # noqa: F811
+    c, _, _, up = env
+    dev = "dev_cop_off"
+    up.reply = enc(scene(600, 800), "PNG")
+    monkeypatch.setattr(main, "CHARGE_ON_PRODUCE", False)
+    _gone(monkeypatch)
+    assert enhance(c, enc(scene(600, 800)), dev=dev, request_id="req_copoff01").status_code == 499
+    assert _acct(c, dev)["free_daily"] == 2  # not charged yet
+    _gone(monkeypatch, False)
+    g = c.get("/v1/enhance/result/req_copoff01", params={"device_id": dev})
+    assert g.status_code == 200 and g.headers["X-Credits-Charged"] == "1"
+    assert _acct(c, dev)["free_daily"] == 1
+    g2 = c.get("/v1/enhance/result/req_copoff01", params={"device_id": dev})
+    assert g2.status_code == 200 and g2.content == g.content
+    assert _acct(c, dev)["free_daily"] == 1
