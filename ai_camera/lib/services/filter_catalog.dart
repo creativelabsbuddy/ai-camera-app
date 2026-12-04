@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/ai_config.dart';
+import '../config/credit_costs.dart';
 import '../models/ai_style.dart';
 
 /// v11.51 built-in fallback filter (works offline / when the DB is down).
@@ -20,7 +21,7 @@ const AiStyle kVividFilter = AiStyle(
   id: 'vivid',
   name: 'Vivid',
   category: 'Filter',
-  creditCost: 2,
+  creditCost: kCostLibraryStyle,
   sortOrder: 100,
   imageAsset: 'assets/styles/samples/vivid_filter.jpg',
   needsPerson: false,

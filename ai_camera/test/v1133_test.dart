@@ -176,7 +176,7 @@ void main() {
   });
 
   testWidgets('quality sheet: 2K locked, Coming soon', (t) async {
-    QualityTier? got = QualityTier.k4;
+    QualityTier? got = QualityTier.ultraHd;
     await t.pumpWidget(
       MaterialApp(
         home: Builder(

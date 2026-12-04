@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../config/credit_costs.dart';
 import '../config/features_v1171.dart';
 import '../config/ai_config.dart';
 import '../models/ai_style.dart';
@@ -22,16 +23,16 @@ import 'runware_client.dart';
 import 'server_api_client.dart';
 
 /// Library styles always render at Full HD params (Flare `medium`); the cost
-/// is the style's own credit cost set in the admin panel.
+/// is [kCostLibraryStyle] (the server sends the effective credit_cost).
 const QualityTier kLookStyleTier = QualityTier.fullHd;
 
-/// Quality choices offered for a custom change. Ultra HD / 4K map to Flare
+/// Quality choices offered for a custom change. Ultra HD maps to Flare
 /// `high`, which roughly doubled latency and cost in v9.1 measurements
 /// without a visible gain for edits, so edits offer HD (low) / Full HD
 /// (medium) only.
 const List<QualityTier> kLookTiers = [QualityTier.hd, QualityTier.fullHd];
 
-/// Clamp any capture tier to a look tier (UHD / 4K → Full HD).
+/// Clamp any capture tier to a look tier (UHD → Full HD).
 QualityTier lookTierFor(QualityTier t) => t.isPremium ? QualityTier.fullHd : t;
 
 /// v11.71 the tier of a custom prompt change: always HD with
@@ -54,14 +55,14 @@ class LookJob {
   final AiStyle? style;
   final String? customPrompt;
 
-  /// Custom change only: chosen quality (cost = tier credits per image).
+  /// Custom change only: chosen quality (v11.71: the cost is a flat 2).
   final QualityTier tier;
 
   bool get isStyle => style != null;
 
   QualityTier get effectiveTier => isStyle ? kLookStyleTier : lookTierFor(tier);
 
-  int get creditCostPerImage => style?.creditCost ?? lookTierFor(tier).credits;
+  int get creditCostPerImage => style?.creditCost ?? kCostCustomPrompt;
 
   /// Person library styles: warn before spending when no face is found.
   /// Custom changes are never pre-checked (users may type anything).

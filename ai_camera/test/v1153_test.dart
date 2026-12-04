@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ai_camera/models/ai_style.dart';
-import 'package:ai_camera/models/products.dart';
 import 'package:ai_camera/screens/video_screen.dart';
 import 'package:ai_camera/services/account_service.dart';
 import 'package:ai_camera/services/video_service.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/legacy_credits.dart';
 
 class FakeBackend implements VideoBackend {
   FakeBackend({this.states = const ['queued', 'running', 'done'], this.fail});
@@ -87,7 +87,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       AccountService.resetForTest();
-      await AccountService.instance.ledger.purchase(kProducts.firstWhere((p) => p.id == 'pack_25'));
+      await AccountService.instance.ledger.purchase(kLegacyPack25);
     });
 
     VideoService svc(FakeBackend be, {List<String>? downloaded}) => VideoService(

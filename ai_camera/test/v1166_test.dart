@@ -187,7 +187,7 @@ void main() {
       expect(find.textContaining('~'), findsNothing);
       expect(
         QualityTier.picker.map((q) => q.credits).toList(),
-        [1, 2, 4],
+        [1, 2, 3],
       );
     });
   });

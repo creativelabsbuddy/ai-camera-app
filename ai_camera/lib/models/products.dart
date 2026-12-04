@@ -22,45 +22,34 @@ class Product {
   String get priceLabel => '₹$priceInr';
 }
 
+/// v11.71 FINAL catalogue (Ankush): two subscriptions + one top-up pack.
+/// Mirrors enhance-server/ledger.py PRODUCTS. (Removed: pack_25, pack_60,
+/// pack_140 and the ₹5 shot_1.)
 const Product kProMonthly = Product(
   id: 'pro_monthly',
-  title: 'Pro · 100 credits / month',
+  title: 'Pro · 30 credits / month',
   priceInr: 99,
-  credits: 100,
+  credits: 30,
   kind: ProductKind.subscription,
 );
 
-const List<Product> kProducts = [
-  kProMonthly,
-  Product(
-    id: 'pack_25',
-    title: '25 credits',
-    priceInr: 49,
-    credits: 25,
-    kind: ProductKind.pack,
-  ),
-  Product(
-    id: 'pack_60',
-    title: '60 credits',
-    priceInr: 99,
-    credits: 60,
-    kind: ProductKind.pack,
-  ),
-  Product(
-    id: 'pack_140',
-    title: '140 credits',
-    priceInr: 199,
-    credits: 140,
-    kind: ProductKind.pack,
-  ),
-  Product(
-    id: 'shot_1',
-    title: '1 shot (1 credit)',
-    priceInr: 5,
-    credits: 1,
-    kind: ProductKind.pack,
-  ),
-];
+const Product kProPlusMonthly = Product(
+  id: 'pro_plus_monthly',
+  title: 'Pro Plus · 60 credits / month',
+  priceInr: 199,
+  credits: 60,
+  kind: ProductKind.subscription,
+);
+
+const Product kTopUp12 = Product(
+  id: 'pack_12',
+  title: '12 credits',
+  priceInr: 49,
+  credits: 12,
+  kind: ProductKind.pack,
+);
+
+const List<Product> kProducts = [kProMonthly, kProPlusMonthly, kTopUp12];
 
 Product? productById(String id) {
   for (final p in kProducts) {

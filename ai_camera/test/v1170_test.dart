@@ -112,7 +112,7 @@ void main() {
       for (final t in QualityTier.values) {
         expect(enhanceTierFor(t), QualityTier.hd);
       }
-      expect(enhanceTierFor(QualityTier.k4).credits, 1);
+      expect(enhanceTierFor(QualityTier.fromId('4k')).credits, 1);
     });
 
     test('prompt = UNIVERSAL + the Ultra HD sentence; synced with server', () {

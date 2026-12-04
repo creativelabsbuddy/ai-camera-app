@@ -212,7 +212,7 @@ void main() {
     expect(find.text('Apply · Free'), findsNothing);
     expect(find.text('Free'), findsNothing);
     expect(
-      find.byWidgetPredicate((w) => w is CreditText && w.text == 'Apply · 🪙2'),
+      find.byWidgetPredicate((w) => w is CreditText && w.text == 'Apply · 🪙1'),
       findsOneWidget,
     );
     expect(fake.jobs, isEmpty); // no deduction / AI on tap

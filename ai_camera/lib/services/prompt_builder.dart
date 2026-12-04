@@ -150,9 +150,6 @@ String qualitySentence(QualityTier tier) {
       return 'Target a crisp Full HD result with clean fine detail.';
     case QualityTier.ultraHd:
       return 'Target a very detailed Ultra HD result with crisp fine texture.';
-    case QualityTier.k4:
-      return 'Target a maximum-detail 4K result with crisp fine texture '
-          'throughout.';
   }
 }
 

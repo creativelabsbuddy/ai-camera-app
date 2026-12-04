@@ -113,7 +113,7 @@ void main() {
         4, // v11.33 HD Macro
       );
       expect(macroRetryLabel(2), 'Try again · 🪙2');
-      expect(macroRetryLabel(QualityTier.k4.credits), 'Try again · 🪙8');
+      expect(macroRetryLabel(QualityTier.ultraHd.credits), 'Try again · 🪙3');
     });
   });
 

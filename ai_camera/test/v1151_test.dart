@@ -16,7 +16,7 @@ void main() {
 
   test('built-in Vivid filter: general prompt, 2 credits, bundled preview', () {
     expect(kVividFilter.isFilter, isTrue);
-    expect(kVividFilter.creditCost, 2);
+    expect(kVividFilter.creditCost, 1);
     expect(kVividFilterPrompt, contains('vivid'));
     expect(kVividFilterPrompt, contains('do not add or remove anything'));
     expect(File(kVividFilter.imageAsset!).existsSync(), isTrue);
@@ -96,7 +96,7 @@ void main() {
     );
     await pumpWith(null);
     expect(find.text('Vivid'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget); // credit badge
+    expect(find.text('1'), findsOneWidget); // credit badge
     await t.tap(find.byKey(const ValueKey('filter_box_vivid')));
     expect(got?.id, 'vivid');
     await pumpWith('vivid');

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ai_camera/models/ai_style.dart';
-import 'package:ai_camera/models/products.dart';
 import 'package:ai_camera/models/quality_tier.dart';
 import 'package:ai_camera/services/account_service.dart';
 import 'package:ai_camera/services/entitlements.dart';
@@ -17,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/legacy_credits.dart';
 
 String pngB64(int w, int h) {
   final im = img.Image(width: w, height: h);
@@ -43,7 +43,7 @@ void main() {
   final t0 = DateTime.utc(2026, 10, 7, 10);
 
   group('decideLook (mirror of server ledger.decide_look)', () {
-    final s = CreditState.initial(t0);
+    final s = legacyInitial(t0);
     test('v11.57: first style apply charges credit cost (no free trial)', () {
       final d = decideLook(s, const LookSpec(creditCost: 2), t0);
       expect(d.allowed, isTrue);
@@ -125,7 +125,10 @@ void main() {
     late DateTime now;
 
     setUp(() {
-      SharedPreferences.setMockInitialValues({});
+      // v11.71: these tests count from the 2 free daily credits (no signup 3).
+      SharedPreferences.setMockInitialValues({
+        LocalLedger.prefsKey: jsonEncode(legacyInitial(t0).toJson()),
+      });
       now = t0;
       AccountService.resetForTest(ledger: LocalLedger(clock: () => now));
       dir = Directory.systemTemp.createTempSync('look');
@@ -188,7 +191,7 @@ void main() {
       expect(payloads.length, n);
 
       // Pack credits → charged on success; failure charges nothing.
-      await acct.grantPurchase(productById('pack_25')!);
+      await acct.grantPurchase(kLegacyPack25);
       fail = true;
       r = await svc.apply(LookJob(image: photo, style: paris));
       expect(r.ok, isFalse);
@@ -204,7 +207,7 @@ void main() {
     test(
       'v11.56: one image only — n=1, a single call, no top-ups',
       () async {
-        await AccountService.instance.grantPurchase(productById('pack_25')!);
+        await AccountService.instance.grantPurchase(kLegacyPack25);
         final ns = <int>[];
         var calls = 0;
         final mock = MockClient((req) async {
@@ -256,7 +259,7 @@ void main() {
           ),
         );
         expect(r.ok, isTrue);
-        expect(r.creditsCharged, 1);
+        expect(r.creditsCharged, 2); // v11.71: custom prompt = 2
         expect(r.trialsUsed, isEmpty);
         expect(prompts.single, contains('Requested change: wear a red kurta'));
         expect(prompts.single.startsWith(kLookIdentityPrompt), isTrue);

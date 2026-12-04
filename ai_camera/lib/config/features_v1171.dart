@@ -104,3 +104,10 @@ const bool kRelatedStyleCards = true;
 /// old category grid. Photo only (video keeps the grid). False → the
 /// v11.70 chip + grid sheet exactly.
 const bool kStyleCategoryRows = true;
+
+/// Pro / credits bottom sheet redesign: compact header with the credit
+/// balance, balance chips (Free today / Plan / Top-up & bonus), two plan
+/// cards (Pro ₹99 = 30, Pro Plus ₹199 = 60), the ₹49 = 12 top-up card and a
+/// "What credits cost" table; smaller TEST MODE banner. False → the
+/// v11.70 sheet layout (list + dot line), with the final credit values.
+const bool kProSheetV2 = true;

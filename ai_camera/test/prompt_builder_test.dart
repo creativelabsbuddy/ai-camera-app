@@ -28,7 +28,7 @@ void main() {
         hasContextImage: true,
         zoom: 30,
         opticalLimit: 5,
-        tier: QualityTier.k4,
+        tier: QualityTier.ultraHd,
         stylePrompt: 'warm',
         customPrompt: 'blue sky',
       ),

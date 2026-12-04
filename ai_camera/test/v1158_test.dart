@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:ai_camera/config/ai_config.dart';
 import 'package:ai_camera/models/ai_style.dart';
-import 'package:ai_camera/models/products.dart';
 import 'package:ai_camera/models/quality_tier.dart';
 import 'package:ai_camera/services/account_service.dart';
 import 'package:ai_camera/services/entitlements.dart';
@@ -23,6 +22,7 @@ import 'package:ai_camera/services/video_service.dart';
 import 'package:ai_camera/config/features_v1170.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/legacy_credits.dart';
 
 class _SlowBackend implements VideoBackend {
   int cancels = 0;
@@ -99,7 +99,7 @@ void main() {
 
     test('refundDecision gives back the same buckets', () async {
       final acct = AccountService.instance;
-      await acct.ledger.purchase(kProducts.firstWhere((p) => p.id == 'pack_25'));
+      await acct.ledger.purchase(kLegacyPack25);
       final before = await acct.refresh();
       final d = await acct.commitLocal(const EnhanceSpec(tier: QualityTier.fullHd));
       expect(d.allowed, isTrue);
@@ -123,7 +123,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       AccountService.resetForTest();
-      await AccountService.instance.ledger.purchase(kProducts.firstWhere((p) => p.id == 'pack_25'));
+      await AccountService.instance.ledger.purchase(kLegacyPack25);
     });
 
     test('30 min timeout → refunded message, provider cancelled, no charge, notified', () async {

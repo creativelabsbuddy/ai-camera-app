@@ -1,9 +1,9 @@
-import 'package:ai_camera/models/products.dart';
 import 'package:ai_camera/models/quality_tier.dart';
 import 'package:ai_camera/services/entitlements.dart';
 import 'package:ai_camera/services/optical_profile.dart';
 import 'package:ai_camera/services/zoom_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/legacy_credits.dart';
 
 const s24 = OpticalProfile(
   usableFactors: [0.6, 1, 3, 5],
@@ -17,8 +17,8 @@ const s24 = OpticalProfile(
 
 void main() {
   final now = DateTime.utc(2026, 10, 7, 10);
-  final free = CreditState.initial(now);
-  final pro = applyPurchase(free, kProMonthly, now);
+  final free = legacyInitial(now);
+  final pro = applyPurchase(free, kLegacyPro100, now);
   final freeNoTrial = free.copyWith(
     trialsUsed: {StarterTrial.highZoom, StarterTrial.premiumQuality},
   );
@@ -45,9 +45,9 @@ void main() {
     expect(b.main, isNull);
   });
 
-  test('Pro user 30x Ultra HD: "AI 30x · Ultra HD · 4 credits"', () {
+  test('Pro user 30x Ultra HD: "AI 30x · Ultra HD · 3 credits"', () {
     final b = badge(30, QualityTier.ultraHd, pro);
-    expect(b.main, 'AI 30x · Ultra HD · 4 credits');
+    expect(b.main, 'AI 30x · Ultra HD · 3 credits');
     expect(b.locked, isFalse);
     expect(b.warning, isNull); // 30 < 35 (7 × 5)
     expect(b.hint, isNull);

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 
+import '../config/credit_costs.dart';
 import '../config/features_v1171.dart';
 import '../models/quality_tier.dart';
 import '../screens/look_screen.dart';
@@ -143,7 +144,7 @@ class _CustomPhotoPanelState extends State<CustomPhotoPanel> {
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
-            child: CreditText('Apply · 🪙${_tier.credits}',
+            child: CreditText('Apply · 🪙$kCostCustomPrompt',
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           ),
           const Padding(

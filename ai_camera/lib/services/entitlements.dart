@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../config/credit_costs.dart';
 import '../models/products.dart';
 import '../models/quality_tier.dart';
 
@@ -8,15 +9,17 @@ import '../models/quality_tier.dart';
 /// enhance-server/ledger.py (production). Unit tested on both sides.
 ///
 /// Rules (locked with Ankush):
-/// * Free: 2 HD credits per day, reset at local midnight IST, no rollover,
-///   no stacking. Free daily credits only pay for HD shots.
-/// * Pro ₹99/month: 100 credits per 30-day period (reset, no rollover) and
-///   unlocks AI above optical zoom, AI filters, prompt library, own prompt.
-/// * Packs: credits that never expire; usable by anyone for any tier.
-/// * Cost = quality tier only (1/2/4/8). Charged only after a successful AI
+/// * Free: 3 credits once at signup (kept as pack credits) + 2 HD credits
+///   per day, reset at local midnight IST, no rollover, no stacking.
+/// * Pro ₹99/month: 30 credits per 30-day period; Pro Plus ₹199/month: 60
+///   (reset, no rollover) and unlocks AI above optical zoom, AI filters,
+///   prompt library, own prompt.
+/// * Top-up ₹49 = 12 credits that never expire; usable for any tier.
+/// * Cost: HD 1 · library style 1 · custom prompt 2 · Full HD 2 · Ultra HD 3
+///   (lib/config/credit_costs.dart; no 4K). Charged only after a successful AI
 ///   result; failures cost nothing.
 /// * Starter pack (one per device): 1 high-zoom AI shot, 1 AI filter,
-///   1 Ultra HD/4K shot. (v11.57: library style is no longer a free trial.)
+///   1 Ultra HD shot. (v11.57: library style is no longer a free trial.)
 ///   A shot that uses a starter trial is free. Pro users never burn trials.
 
 const int kFreeDailyCredits = 2;
@@ -28,7 +31,7 @@ enum StarterTrial {
   highZoom('high_zoom', 'High-zoom AI shot'),
   aiFilter('ai_filter', 'AI filter'),
   libraryStyle('library_style', 'Library style'),
-  premiumQuality('uhd_4k', 'Ultra HD / 4K shot');
+  premiumQuality('uhd_4k', 'Ultra HD shot');
 
   const StarterTrial(this.id, this.label);
 
@@ -67,7 +70,7 @@ class CreditState {
     freeDailyDate: istDate(now),
     subCredits: 0,
     proUntil: null,
-    packCredits: 0,
+    packCredits: kSignupCredits, // v11.71: 3 credits once at signup
     trialsUsed: const {},
   );
 

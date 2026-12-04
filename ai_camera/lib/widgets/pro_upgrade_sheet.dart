@@ -1,21 +1,108 @@
 import 'package:flutter/material.dart';
 
+import '../config/features_v1171.dart';
 import '../models/products.dart';
 import '../services/account_service.dart';
 import '../services/billing.dart';
 import '../services/entitlements.dart';
 import '../theme/app_theme.dart';
 import 'credit_icon.dart';
+import 'pro_sheet_v2.dart';
 
-/// Store sheet: Pro ₹99/month + credit packs, balance and starter-trial
-/// status. Purchases go through [billingService] (TEST MODE today).
-Future<void> showProUpgradeSheet(BuildContext context, {String? reason}) {
+/// Store sheet: Pro ₹99 / Pro Plus ₹199 per month + the ₹49 top-up, balance
+/// and cost table. Purchases go through [billingService] (TEST MODE today).
+/// [v2] overrides [kProSheetV2] (tests): false → the v11.70 layout.
+Future<void> showProUpgradeSheet(
+  BuildContext context, {
+  String? reason,
+  bool? v2,
+}) {
+  final useV2 = v2 ?? kProSheetV2;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => _StoreSheet(reason: reason),
+    builder: (ctx) =>
+        useV2 ? _StoreSheetV2(reason: reason) : _StoreSheet(reason: reason),
   );
+}
+
+/// TEST MODE confirm dialog + purchase + snack bar (shared by both sheets).
+/// Returns false when the user cancelled the dialog.
+Future<bool> _confirmAndBuy(
+  BuildContext context,
+  Product p,
+  void Function(bool busy) setBusy,
+) async {
+  final billing = billingService;
+  if (billing.isTestMode) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('TEST MODE purchase'),
+        content: Text(
+          '${p.title} · ${p.priceLabel}\n\n'
+          'This is a test only — no real money is charged. '
+          'Google Play Billing will be added later.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Test buy'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+  }
+  setBusy(true);
+  final r = await billing.buy(p);
+  if (!context.mounted) return true;
+  setBusy(false);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(r.message ?? (r.success ? 'Done' : 'Failed'))),
+  );
+  return true;
+}
+
+class _StoreSheetV2 extends StatefulWidget {
+  const _StoreSheetV2({this.reason});
+
+  final String? reason;
+
+  @override
+  State<_StoreSheetV2> createState() => _StoreSheetV2State();
+}
+
+class _StoreSheetV2State extends State<_StoreSheetV2> {
+  bool _buying = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountService.instance;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: ValueListenableBuilder<CreditState?>(
+          valueListenable: account.state,
+          builder: (context, s, _) => ProSheetV2(
+            state: s,
+            now: account.now,
+            testMode: billingService.isTestMode,
+            reason: widget.reason,
+            busy: _buying,
+            onBuy: (p) => _confirmAndBuy(context, p, (b) {
+              if (mounted) setState(() => _buying = b);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _StoreSheet extends StatefulWidget {
@@ -30,40 +117,9 @@ class _StoreSheet extends StatefulWidget {
 class _StoreSheetState extends State<_StoreSheet> {
   bool _buying = false;
 
-  Future<void> _buy(Product p) async {
-    final billing = billingService;
-    if (billing.isTestMode) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('TEST MODE purchase'),
-          content: Text(
-            '${p.title} · ${p.priceLabel}\n\n'
-            'This is a test only — no real money is charged. '
-            'Google Play Billing will be added later.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Test buy'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    setState(() => _buying = true);
-    final r = await billing.buy(p);
-    if (!mounted) return;
-    setState(() => _buying = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(r.message ?? (r.success ? 'Done' : 'Failed'))),
-    );
-  }
+  Future<void> _buy(Product p) => _confirmAndBuy(context, p, (b) {
+    if (mounted) setState(() => _buying = b);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +199,7 @@ class _StoreSheetState extends State<_StoreSheet> {
                 ),
                 const SizedBox(height: 14),
                 const _ProPerk(text: 'AI zoom beyond optical (up to 100x)'),
-                const _ProPerk(text: '100 credits every month'),
+                const _ProPerk(text: '30 or 60 credits every month'),
                 const _ProPerk(text: 'AI filters'),
                 const _ProPerk(text: 'Full style library'),
                 const _ProPerk(text: 'Custom prompts and your own styles'),
@@ -155,9 +211,14 @@ class _StoreSheetState extends State<_StoreSheet> {
                   trailingNote: pro ? 'Active · renew' : null,
                   onTap: _buying ? null : () => _buy(kProMonthly),
                 ),
+                const SizedBox(height: 8),
+                _ProductTile(
+                  product: kProPlusMonthly,
+                  onTap: _buying ? null : () => _buy(kProPlusMonthly),
+                ),
                 const SizedBox(height: 14),
                 const Text(
-                  'Credit packs (never expire)',
+                  'Top-up (never expires)',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                 ),
                 const SizedBox(height: 8),
@@ -173,8 +234,8 @@ class _StoreSheetState extends State<_StoreSheet> {
                   ),
                 const SizedBox(height: 6),
                 const Text(
-                  'HD 1 · Full HD 2 · Ultra HD 4 · 4K 8 credits. '
-                  '2 free HD per day (reset at midnight IST, they do not add up). '
+                  'HD 1 · Library style 1 · Custom prompt 2 · Full HD 2 · Ultra HD 3 credits. '
+                  '3 credits once at signup + 2 free HD per day (reset at midnight IST, they do not add up). '
                   'Credits are used only for successful AI photos.',
                   style: TextStyle(
                     color: AppColors.textSecondary,

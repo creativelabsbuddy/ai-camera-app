@@ -12,7 +12,7 @@ void main() {
   });
 
   test('picker has no 4K; old 4K pick maps to Ultra HD; no 2K row (v11.66)', () {
-    expect(QualityTier.picker, isNot(contains(QualityTier.k4)));
+    expect(QualityTier.values.map((t) => t.id), isNot(contains('4k')));
     expect(QualityTier.pickable('4k'), QualityTier.ultraHd);
     final w = File('lib/widgets/quality_sheet.dart').readAsStringSync();
     expect(w, isNot(contains('tier_2k_coming_soon')));

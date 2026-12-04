@@ -84,7 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       title: const Text('Pro'),
                       subtitle: const Text(
-                        '₹99/month · 100 credits · credit packs (TEST MODE)',
+                        '₹99/month · 30 credits · ₹199/month · 60 credits · top-up ₹49 (TEST MODE)',
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => showProUpgradeSheet(context),

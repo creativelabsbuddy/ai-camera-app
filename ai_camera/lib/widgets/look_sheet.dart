@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 
+import '../config/credit_costs.dart';
 import '../config/features_v1171.dart';
 import '../services/custom_prompt_policy.dart';
 import '../services/enhance_policy.dart';
@@ -166,7 +167,7 @@ class _LookSheetState extends State<_LookSheet> {
           builder: (context, st, _) {
             final pro = st?.isPro(account.now) ?? false;
             final trial = st?.trialAvailable(StarterTrial.libraryStyle) ?? true;
-            final cost = widget.style?.creditCost ?? _tier.credits;
+            final cost = widget.style?.creditCost ?? kCostCustomPrompt;
             final free = lookIsFree(
               style: widget.style,
               isPro: pro,

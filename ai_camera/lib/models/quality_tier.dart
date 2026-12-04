@@ -1,3 +1,4 @@
+import '../config/credit_costs.dart';
 import '../config/features_v1170.dart';
 import '../config/features_v1171.dart';
 
@@ -9,20 +10,18 @@ import '../config/features_v1171.dart';
 /// |----------|---------|---------|------------|------------------|
 /// | HD       | 1       | low     | 1K         | ~1K  (≥1024)     |
 /// | Full HD  | 2       | medium  | 1.5K       | ~2K  (≥1920)     |
-/// | Ultra HD | 4       | high    | 2K         | ~2.5K (≥2560)    |
-/// | 4K       | 8       | high    | 4K         | ~4K  (≥3840)     |
+/// | Ultra HD | 3       | high    | 2K         | ~2.5K (≥2560)    |
 ///
 /// v11.65: Flare always returns ~1.5K whatever the resolution param, so:
 /// HD = the Flare image as-is (no upscale); Full HD / Ultra HD = Flare, then
 /// Real-ESRGAN 2x (Runware `runware:504@1`), then resized to exactly
 /// [upscaleLongSide] (1920 / 2560). If the upscale fails the Flare image is
-/// resized instead (never fails / refunds the shot). 4K is not pickable;
-/// a stored '4k' maps to Ultra HD ([pickable]). Credits unchanged.
+/// resized instead (never fails / refunds the shot). v11.71: there is no 4K
+/// tier any more; an old stored / wire '4k' maps to Ultra HD ([fromId]).
 enum QualityTier {
-  hd('hd', 'HD', 1, 'low', '1K', 1024, '~1K', 'HD'),
-  fullHd('full_hd', 'Full HD', 2, 'medium', '1.5K', 1920, '~2K', 'FHD'),
-  ultraHd('ultra_hd', 'Ultra HD', 4, 'high', '2K', 2560, '~2.5K', 'UHD'),
-  k4('4k', '4K', 8, 'high', '4K', 3840, '~4K', '4K');
+  hd('hd', 'HD', kCostHd, 'low', '1K', 1024, '~1K', 'HD'),
+  fullHd('full_hd', 'Full HD', kCostFullHd, 'medium', '1.5K', 1920, '~2K', 'FHD'),
+  ultraHd('ultra_hd', 'Ultra HD', kCostUltraHd, 'high', '2K', 2560, '~2.5K', 'UHD');
 
   const QualityTier(
     this.id,
@@ -38,7 +37,7 @@ enum QualityTier {
   /// Stable wire / prefs id (shared with enhance-server).
   final String id;
 
-  /// User-facing name (kept in English: HD, Full HD, Ultra HD, 4K).
+  /// User-facing name (kept in English: HD, Full HD, Ultra HD).
   final String label;
   final int credits;
   final String flareQuality;
@@ -46,24 +45,23 @@ enum QualityTier {
   final int minLongSide;
   final String targetLabel;
 
-  /// Compact top-right chip text (Samsung "12M" style): HD / FHD / UHD / 4K.
+  /// Compact top-right chip text (Samsung "12M" style): HD / FHD / UHD.
   final String shortLabel;
 
   /// v11.65 final long side after the Real-ESRGAN 2x upscale; null = HD
-  /// (delivered as Flare returned it). Old 4K → Ultra HD's 2560.
+  /// (delivered as Flare returned it).
   int? get upscaleLongSide => switch (this) {
     hd => null,
     fullHd => 1920,
-    ultraHd || k4 => 2560,
+    ultraHd => 2560,
   };
 
-  /// Ultra HD / 4K — covered by the one-time "premium quality" starter trial.
-  bool get isPremium => this == ultraHd || this == k4;
+  /// Ultra HD — covered by the one-time "premium quality" starter trial.
+  bool get isPremium => this == ultraHd;
 
   static const prefsKey = 'quality_tier';
 
-  /// v11.39 main picker: HD / Full HD / Ultra HD; 4K is gone (a locked
-  /// "2K · Coming soon" row is shown instead and can't be picked).
+  /// v11.39 main picker: HD / Full HD / Ultra HD (no 4K).
   static const picker = [hd, fullHd, ultraHd];
 
   /// v11.71 tiers shown in the quality sheet: the v11.69 [picker], or with
@@ -75,21 +73,21 @@ enum QualityTier {
   static bool get chipVisible => !kSingleEnhanceTier || kUhdTier;
 
   /// Saved / old ids → a pickable tier (old "4k" → Ultra HD).
-  static QualityTier pickable(String? id) {
-    final t = fromId(id);
-    return t == k4 ? ultraHd : t;
-  }
+  static QualityTier pickable(String? id) => fromId(id);
 
-  static QualityTier fromId(String? id) => QualityTier.values.firstWhere(
-    (t) => t.id == id,
-    orElse: () => QualityTier.hd,
-  );
+  /// v11.71: the old "4k" id (saved prefs, old wire) is Ultra HD now.
+  static QualityTier fromId(String? id) => id == '4k'
+      ? QualityTier.ultraHd
+      : QualityTier.values.firstWhere(
+          (t) => t.id == id,
+          orElse: () => QualityTier.hd,
+        );
 }
 
 /// v11.70: the tier a Pro AI enhance really uses. With [kSingleEnhanceTier]
-/// every tier (old saved Full HD / Ultra HD / 4K too) is the one HD tier:
+/// every tier (old saved Full HD / Ultra HD too) is the one HD tier:
 /// Flare low, 1 credit, no upscale.
-/// v11.71 [kUhdTier]: Ultra HD (old 4K too) stays Ultra HD — the HD
+/// v11.71 [kUhdTier]: Ultra HD stays Ultra HD — the HD
 /// enhance, then fal SeedVR2 2x; everything else is the HD tier.
 QualityTier enhanceTierFor(QualityTier t) {
   if (!kSingleEnhanceTier) return t;

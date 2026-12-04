@@ -1,3 +1,5 @@
+import '../config/credit_costs.dart';
+
 /// v11.58 per-style image model (admin "Model" select, mirrors the server):
 /// `klein` FLUX Klein (OpenRouter, photo only), `runware_klein4b` FLUX.2
 /// Klein 4B on Runware (violent / bloody looks), `custom` = the Custom
@@ -113,7 +115,7 @@ class AiStyle {
       id: '${j['id']}',
       name: '${j['name'] ?? j['id']}',
       category: '${j['category'] ?? 'Styles'}',
-      creditCost: i(j['credit_cost'], 2).clamp(0, 100),
+      creditCost: i(j['credit_cost'], kCostLibraryStyle).clamp(0, 100),
       proOnly: j['pro_only'] == true,
       sortOrder: i(j['sort_order'], 0),
       imageUrl: (url == null || url.isEmpty) ? null : url,

@@ -191,10 +191,10 @@ void main() {
     test('look quality: HD → low, everything else → medium; tiers clamp', () {
       expect(lookQualityFor(QualityTier.hd), 'low');
       expect(lookQualityFor(QualityTier.fullHd), 'medium');
-      expect(lookQualityFor(QualityTier.k4), 'medium');
-      expect(lookTierFor(QualityTier.k4), QualityTier.fullHd);
-      final j = LookJob(image: big, customPrompt: 'x', tier: QualityTier.k4);
-      expect(j.creditCostPerImage, 2); // charged as Full HD, not 8
+      expect(lookQualityFor(QualityTier.ultraHd), 'medium');
+      expect(lookTierFor(QualityTier.ultraHd), QualityTier.fullHd);
+      final j = LookJob(image: big, customPrompt: 'x', tier: QualityTier.ultraHd);
+      expect(j.creditCostPerImage, 2); // v11.71: custom prompt = 2 whatever the tier
     });
   });
 
@@ -565,7 +565,7 @@ void main() {
               builder: (context) => Center(
                 child: TextButton(
                   onPressed: () =>
-                      showLookSheet(context, photo: big, tier: QualityTier.k4),
+                      showLookSheet(context, photo: big, tier: QualityTier.ultraHd),
                   child: const Text('go'),
                 ),
               ),
@@ -590,7 +590,7 @@ void main() {
         // 4K capture tier → Full HD (🪙2) with chips; HD (🪙1) without.
         expect(
           find.byWidgetPredicate(
-            (w) => isCreditText(w, kNoCustomTierChips ? 'Apply · 🪙1' : 'Apply · 🪙2'),
+            (w) => isCreditText(w, 'Apply · 🪙2'),
           ),
           findsOneWidget,
         );

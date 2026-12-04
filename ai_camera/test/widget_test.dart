@@ -20,7 +20,7 @@ void main() {
     expect(find.text('AI Camera'), findsNothing); // no title
     expect(find.text('PRO'), findsOneWidget);
     expect(find.byKey(const ValueKey('credits_pill')), findsOneWidget);
-    expect(find.text('2'), findsOneWidget); // coin + number only
+    expect(find.text('5'), findsOneWidget); // coin + number only (2 daily + 3 signup)
     // v11.70: one enhance tier → no quality chip.
     expect(
       find.byKey(const ValueKey('quality_chip')),

@@ -705,7 +705,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
       return;
     }
     final t = await showQualitySheet(context, _effTier);
-    if (t == null || !mounted || t == QualityTier.k4) return;
+    if (t == null || !mounted) return;
     _tierPicked = true;
     setState(() => _tier = t);
     _showToast(

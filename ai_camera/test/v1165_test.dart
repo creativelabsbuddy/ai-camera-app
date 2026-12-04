@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:ai_camera/models/products.dart';
 import 'package:ai_camera/models/quality_tier.dart';
 import 'package:ai_camera/services/account_service.dart';
 import 'package:ai_camera/services/mode_prompts.dart';
@@ -18,6 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/legacy_credits.dart';
 
 Uint8List _jpg(int w, int h) =>
     Uint8List.fromList(img.encodeJpg(img.Image(width: w, height: h)..clear(img.ColorRgb8(90, 140, 60))));
@@ -88,11 +88,10 @@ void main() {
     test('picker has no 4K; stored 4k → Ultra HD; credits unchanged', () {
       expect(QualityTier.picker, [QualityTier.hd, QualityTier.fullHd, QualityTier.ultraHd]);
       expect(QualityTier.pickable('4k'), QualityTier.ultraHd);
-      expect([QualityTier.hd.credits, QualityTier.fullHd.credits, QualityTier.ultraHd.credits], [1, 2, 4]);
+      expect([QualityTier.hd.credits, QualityTier.fullHd.credits, QualityTier.ultraHd.credits], [1, 2, 3]);
       expect(QualityTier.hd.upscaleLongSide, isNull);
       expect(QualityTier.fullHd.upscaleLongSide, 1920);
       expect(QualityTier.ultraHd.upscaleLongSide, 2560);
-      expect(QualityTier.k4.upscaleLongSide, 2560);
     });
 
     test('Runware upscale task: Real-ESRGAN 2x, no prompt', () {
@@ -242,7 +241,7 @@ void main() {
       setUp(() async {
         SharedPreferences.setMockInitialValues({});
         AccountService.resetForTest();
-        await AccountService.instance.ledger.purchase(kProducts.firstWhere((p) => p.id == 'pack_25'));
+        await AccountService.instance.ledger.purchase(kLegacyPack25);
       });
 
       test('Make it Fast after a failed Standard job: same video on fal, charged once', () async {
