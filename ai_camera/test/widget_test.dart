@@ -93,9 +93,20 @@ void main() {
         kVideoEnabled ? findsOneWidget : findsNothing,
       );
       expect(find.byKey(const ValueKey('style_card_custom')), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('photo_card_paris_eiffel')));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('photo_row_card_cities_paris_eiffel')),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('style_library_sheet')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.byKey(const ValueKey('photo_card_paris_eiffel')));
+      await tester.tap(
+        find.byKey(const ValueKey('photo_row_card_cities_paris_eiffel')),
+      );
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }

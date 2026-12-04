@@ -97,3 +97,10 @@ const bool kHideMidProcessCancel = true;
 /// catalog list is shown (the style just used is still excluded). False →
 /// the v11.70 full list, including the style just used.
 const bool kRelatedStyleCards = true;
+
+/// Full Styles sheet ("See all"): stacked category sections (heading with
+/// emoji + "See all >" + a horizontal row of tall style cards), Trending
+/// first. The chip row stays for jumping; a section's "See all" opens the
+/// old category grid. Photo only (video keeps the grid). False → the
+/// v11.70 chip + grid sheet exactly.
+const bool kStyleCategoryRows = true;

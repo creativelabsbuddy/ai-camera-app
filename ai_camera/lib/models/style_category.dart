@@ -16,7 +16,11 @@ const kCategoryNew = 'new';
 const kPhotoCategories = <StyleCategory>[
   StyleCategory('new', 'New', Icons.fiber_new_rounded),
   StyleCategory('trending', 'Trending', Icons.local_fire_department_rounded),
-  StyleCategory('appearance', 'Appearance', Icons.face_retouching_natural_rounded),
+  StyleCategory(
+    'appearance',
+    'Appearance',
+    Icons.face_retouching_natural_rounded,
+  ),
   StyleCategory('cities', 'Cities', Icons.location_city_rounded),
   StyleCategory('bw', 'Black & White', Icons.contrast_rounded),
   StyleCategory('cinematic', 'Cinematic', Icons.movie_filter_rounded),
@@ -48,7 +52,35 @@ List<AiStyle> stylesInCategory(
   String category, {
   required bool video,
 }) {
-  final hit = [for (final s in all) if (categoryOf(s, video: video) == category) s];
+  final hit = [
+    for (final s in all)
+      if (categoryOf(s, video: video) == category) s,
+  ];
   if (category == kCategoryNew && hit.isEmpty) return all;
   return hit;
 }
+
+/// v11.71 section emoji per photo category (stacked Styles sheet).
+const kCategoryEmoji = <String, String>{
+  'trending': '🔥',
+  'new': '✨',
+  'appearance': '💇',
+  'cities': '🏙️',
+  'bw': '🖤',
+  'cinematic': '🎬',
+  'ai_photo': '🤖',
+};
+
+/// Section heading, e.g. "🔥 Trending".
+String styleSectionTitle(StyleCategory c) {
+  final e = kCategoryEmoji[c.id];
+  return e == null ? c.label : '$e ${c.label}';
+}
+
+/// Section order: Trending first, then [kPhotoCategories] order.
+List<StyleCategory> photoCategoryRowOrder() => [
+  for (final c in kPhotoCategories)
+    if (c.id == 'trending') c,
+  for (final c in kPhotoCategories)
+    if (c.id != 'trending') c,
+];
