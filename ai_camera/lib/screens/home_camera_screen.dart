@@ -18,6 +18,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/features_v1171.dart';
+import '../services/basic_hd_native.dart';
+import '../services/photo_saver.dart';
+import '../widgets/basic_hd_ui.dart';
 import '../config/features_v1169.dart';
 import '../config/features_v1170.dart';
 import '../models/photo_look.dart';
@@ -147,6 +150,9 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
   // Frame ratio (4:3 default = full sensor frame, no crop). Quick menu.
   FrameRatio _ratio = FrameRatio.r4x3;
   bool _processingCapture = false;
+
+  /// v11.71 Basic HD (test) options (persisted).
+  BasicHdOptions _bhd = const BasicHdOptions();
 
   // Zoom. [_range] = phone-wise range (see services/zoom_range.dart).
   // [_zoom] is the user-facing selection (up to 100x for everyone); the
@@ -465,6 +471,11 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
       final tipSeen = prefs.getBool(PhotoLook.tipSeenKey) ?? false;
       final tone = TonePreset.fromName(prefs.getString(TonePreset.prefsKey));
       final burstTip = prefs.getBool(kBurstTipSeenKey) ?? false;
+      final bhd = BasicHdOptions(
+        on: prefs.getBool(BasicHdOptions.prefsOn) ?? true,
+        skipX4v3: prefs.getBool(BasicHdOptions.prefsSkip) ?? false,
+        backend: prefs.getString(BasicHdOptions.prefsBackend) ?? 'auto',
+      );
       CameraFeatures feats = const CameraFeatures();
       final fj = prefs.getString(CameraFeatures.prefsKey);
       if (fj != null) {
@@ -486,6 +497,7 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
           _lookTip = kProLookToggle && !tipSeen;
           _tonePreset = tone;
           _burstTipSeen = burstTip;
+          _bhd = bhd;
         });
         unawaited(_applyFlash());
         _syncLevel();
@@ -2288,6 +2300,80 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     return (r.width / w, r.height / h);
   }
 
+  bool _useBasicHd(
+    _ShotSnap snap,
+    String aiModeId,
+    CaptureMode? modeOverride,
+    ZoomFlow zoomFlow,
+    bool aiNight,
+  ) =>
+      kBasicHdOnDevice &&
+      _bhd.on &&
+      snap.ai &&
+      aiModeId == 'photo' &&
+      modeOverride == null &&
+      zoomFlow == ZoomFlow.normal &&
+      !aiNight &&
+      snap.aiFilter == null &&
+      snap.pending == null;
+
+  Future<void> _pickBasicHd() async {
+    final o = await showBasicHdOptions(context, _bhd);
+    if (o == null || !mounted) return;
+    setState(() => _bhd = o);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(BasicHdOptions.prefsOn, o.on);
+      await prefs.setBool(BasicHdOptions.prefsSkip, o.skipX4v3);
+      await prefs.setString(BasicHdOptions.prefsBackend, o.backend);
+    } catch (_) {}
+  }
+
+  /// v11.71 Basic HD (test): full shutter photo → on-device pipeline →
+  /// gallery (JPEG q95) → timing sheet. Free: no credits, no server call.
+  Future<void> _runBasicHd(String shotPath) async {
+    setState(() {
+      _processingCapture = true;
+      _holdSteady = false;
+    });
+    final status = ValueNotifier<String>('Starting…');
+    final nav = Navigator.of(context, rootNavigator: true);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: true,
+        builder: (_) => BasicHdProgressDialog(status: status),
+      ),
+    );
+    BasicHdResult? r;
+    String? err;
+    String note = '';
+    try {
+      r = await BasicHdNative.run(
+        shotPath,
+        skipX4v3: _bhd.skipX4v3,
+        backend: _bhd.backend,
+        onProgress: (step, done, total) {
+          status.value = total > 0 ? '$step · tile $done / $total' : '$step…';
+        },
+      );
+      status.value = 'Saving to gallery…';
+      note = await savePhotoToGallery(File(r.outPath));
+    } catch (e) {
+      err = '$e';
+      debugPrint('BasicHD failed: $e');
+    }
+    if (nav.canPop()) nav.pop();
+    if (!mounted) return;
+    setState(() => _processingCapture = false);
+    if (r != null) {
+      await showBasicHdResult(context, r, note);
+    } else {
+      _snack('Basic HD failed: $err');
+    }
+  }
+
   /// Crop to the on-screen region, then the preview screen.
   Future<void> _openPreview(
     String shotPath,
@@ -2308,6 +2394,12 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
     int trackRot = 0,
     (double, double)? finalFrac,
   }) async {
+    // v11.71 Basic HD (test): a plain Pro photo (no style / look picked)
+    // goes through the free on-device pipeline instead of the server.
+    if (_useBasicHd(snap, aiModeId, modeOverride, zoomFlow, aiNight)) {
+      await _runBasicHd(shotPath);
+      return;
+    }
     setState(() {
       _processingCapture = true;
       _holdSteady = false;
@@ -4758,6 +4850,14 @@ class _HomeCameraScreenState extends State<HomeCameraScreen>
                     ),
                   ],
                   const Spacer(),
+                  // v11.71 test build: Basic HD (test) chip in Pro.
+                  if (kBasicHdOnDevice && _aiMode) ...[
+                    BasicHdChip(
+                      on: _bhd.on,
+                      onTap: _processingCapture ? null : _pickBasicHd,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   const LiveCreditsPill(),
                   // v11.70: one enhance tier → no HD / FHD / UHD chip.
                   // v11.71: HD / UHD chip when [kUhdTier] is on.

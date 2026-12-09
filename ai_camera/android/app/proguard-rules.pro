@@ -5,3 +5,7 @@
 -dontwarn com.google.mlkit.vision.text.devanagari.**
 -dontwarn com.google.mlkit.vision.text.japanese.**
 -dontwarn com.google.mlkit.vision.text.korean.**
+
+# v11.71 Basic HD (test): TensorFlow Lite + GPU delegate (reflection / JNI).
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

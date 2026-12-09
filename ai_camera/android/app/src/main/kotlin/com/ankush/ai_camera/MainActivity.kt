@@ -17,6 +17,7 @@ class MainActivity : FlutterActivity() {
     private val bokehChannelName = "ai_camera/bokeh"
     private val nightChannelName = "ai_camera/night"
     private val regionChannelName = "ai_camera/region"
+    private val basicHdChannelName = "ai_camera/basic_hd"
     private var bokeh: BokehSession? = null
     private val requestCodeCamera = 19283
     private var pendingResult: MethodChannel.Result? = null
@@ -190,6 +191,56 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // v11.71 Basic HD (test): on-device decode + x4v3 2x + JPEG (worker thread).
+        val bhd = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, basicHdChannelName)
+        bhd.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "decode" -> {
+                    val src = call.argument<String>("path")
+                    val outDir = call.argument<String>("outDir")
+                    val proxyLong = call.argument<Int>("proxyLong") ?: 1280
+                    if (src == null || outDir == null) {
+                        result.error("bad_args", "path/outDir required", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val r = BasicHd.decode(src, outDir, proxyLong)
+                            runOnUiThread { result.success(r) }
+                        } catch (t: Throwable) {
+                            runOnUiThread { result.error("decode_failed", "${t.javaClass.simpleName}: ${t.message}", null) }
+                        }
+                    }.start()
+                }
+                "finish" -> {
+                    val raw = call.argument<String>("raw")
+                    val out = call.argument<String>("out")
+                    val w = call.argument<Int>("width") ?: 0
+                    val h = call.argument<Int>("height") ?: 0
+                    if (raw == null || out == null || w <= 0 || h <= 0) {
+                        result.error("bad_args", "raw/out/width/height required", null)
+                        return@setMethodCallHandler
+                    }
+                    val q = call.argument<Int>("quality") ?: 95
+                    val skip = call.argument<Boolean>("skipX4v3") ?: false
+                    val backend = call.argument<String>("backend") ?: "auto"
+                    val ctx = applicationContext
+                    Thread {
+                        try {
+                            val r = BasicHd.finish(ctx, raw, w, h, out, q, skip, backend) { d, t ->
+                                runOnUiThread { bhd.invokeMethod("progress", mapOf("done" to d, "total" to t)) }
+                            }
+                            runOnUiThread { result.success(r) }
+                        } catch (t: Throwable) {
+                            android.util.Log.e(BasicHd.TAG, "finish failed", t)
+                            runOnUiThread { result.error("finish_failed", "${t.javaClass.simpleName}: ${t.message}", null) }
+                        }
+                    }.start()
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         // Stable per-device id (ANDROID_ID: survives reinstall, scoped to the
         // app signing key). Used for one-time starter trials / credits ledger.

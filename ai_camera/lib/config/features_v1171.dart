@@ -111,3 +111,11 @@ const bool kStyleCategoryRows = true;
 /// "What credits cost" table; smaller TEST MODE banner. False → the
 /// v11.70 sheet layout (list + dot line), with the final credit values.
 const bool kProSheetV2 = true;
+
+/// TEST BUILD: "Basic HD (test)" in Pro photo — a free on-device pipeline
+/// (Auto Tone → bilateral denoise → boost → realesr-general-x4v3 2x via
+/// TFLite GPU/NNAPI/CPU, JPEG q95). No credits, no server, no AI call. A
+/// timing sheet shows per-step ms so the real phone speed can be measured.
+/// The Pro sheet has an on/off + "Skip x4v3" + backend option.
+/// False → no Basic HD option anywhere (v11.70 Pro capture).
+const bool kBasicHdOnDevice = true;

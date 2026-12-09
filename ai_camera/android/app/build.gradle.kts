@@ -22,6 +22,11 @@ android {
         jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
+    // v11.71 Basic HD: the x4v3 model is memory-mapped from the APK.
+    androidResources {
+        noCompress += "tflite"
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ankush.ai_camera"
@@ -103,4 +108,9 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
+    // v11.71 Basic HD (test): realesr-general-x4v3 on TensorFlow Lite
+    // (Apache-2.0) with the GPU delegate (Apache-2.0); NNAPI / CPU fallback.
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
+    implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
+    implementation("org.tensorflow:tensorflow-lite-gpu-api:2.16.1")
 }
